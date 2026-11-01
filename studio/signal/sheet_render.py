@@ -3,7 +3,7 @@
     blender -b --factory-startup -P studio/signal/sheet_render.py -- WORK
 
 WORK holds spec.json, which sheet.py writes, and lift.f32, the sheet's lift off the linen at each corner of a grid over
-it, in CSS px (one Blender unit to the px), x across, y down (negative) and z up off the linen. Each square of the grid
+it, its columns at spec's xs, in CSS px (one Blender unit to the px), x across, y down (negative) and z up off the linen. Each square of the grid
 is flat and shaded flat, so the folds are crisp creases. The
 linen under it is there only for the shadow the sheet casts on it: the page shows its own linen there. Seen straight
 down, without perspective, so the sheet's edge stands where the page lays the print's; lit by the copy stand's room
@@ -76,9 +76,10 @@ bump.inputs["Distance"].default_value = 0.2
 links.new(tooth.outputs["Fac"], bump.inputs["Height"])
 links.new(bump.outputs["Normal"], shader.inputs["Normal"])
 
-(x0, x1, nx), (y0, y1, ny) = spec["xs"], spec["ys"]
+xs, (y0, y1, ny) = np.array(spec["xs"], dtype=np.float32), spec["ys"]
+nx = len(xs)
 lift = np.fromfile(os.path.join(work, "lift.f32"), dtype=np.float32).reshape(ny, nx)
-x, y = np.meshgrid(np.linspace(x0, x1, nx, dtype=np.float32), np.linspace(y0, y1, ny, dtype=np.float32))
+x, y = np.meshgrid(xs, np.linspace(y0, y1, ny, dtype=np.float32))
 corners = np.stack([x, -y, lift], axis=-1).reshape(-1, 3)
 at = np.arange(nx * ny).reshape(ny, nx)
 # Each square's corners round it anticlockwise seen from above, so it faces up off the linen.

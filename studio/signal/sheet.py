@@ -3,10 +3,11 @@
 # dependencies = ["numpy", "pillow>=11.3"]
 # ///
 """The sheet the spine is: the signal's print (print.py) is on a sheet of paper that was folded and opened out again,
-lying on the linen (sheet_render.py). It was folded once, straight down its length, in half, and so it lies nearly flat:
-the fold on the linen, each half rising evenly from it, its edge lifted a little off the linen and its shadow there a
-near-straight band. The fold is a crisp crease with small creases crowding it, as a pressed fold leaves, and down it
-the ink is cracked and scratched off the paper's white. Nothing crosses the sheet: it was never folded across.
+lying on the linen (sheet_render.py). Its right edge is a fold: the sheet was folded back under itself there, straight down its
+length, so the edge is the paper's bend, rounded over and standing a few px off the linen, the sheet swelling up to it
+as a fold springs open a little, and its shadow on the linen a straight band. Small creases crowd the fold, as a
+pressed fold leaves, and round the bend, where the print is stretched over it, the ink is cracked and scratched off
+the paper's white. Nothing else creases the sheet.
 
     uv run studio/signal/sheet.py [--samples 256] [--proof DIR]
 
@@ -14,7 +15,7 @@ The sheet runs off the screen at its top and foot, so it is the same all down: i
 spine WIDTH px wide and its middle PERIOD cut out, for the page to repeat down the whole spine. Writes
 public/objects/spine-sheet.webp, the paper, lit, which the page multiplies the print onto, and past the sheet's edge,
 EDGE px from its left, SPILL px of its shadow on the linen, transparent but for that; and spine-sheet-wear.webp, the
-cracks and scratches down the fold, which the page lays over the print.
+cracks and scratches along the folded edge, which the page lays over the print.
 """
 
 import argparse
@@ -34,18 +35,16 @@ DENSITY = 3
 # The sheet's right edge, from the spine's left, and how far past the spine its shadow is drawn. Its other edges run
 # off the screen.
 EDGE, SPILL = 149, 32
-# The sheet is a fine grid of corners STEP px apart, each lifted off the linen by the fold; each square of it is flat,
-# so the fold, where the lift turns, is a straight crisp crease.
-STEP = 0.5
-# The fold, down the middle of the sheet: a valley, rising this steeply to each side, pressed sharp, this much steeper
-# within CREASE_REACH px of it.
-VALLEY = 0.075
-CREASE, CREASE_REACH = 0.18, 3
-# The sheet does not lie quite flat: it rolls this many px up and down along its edge, slowly.
-ROLL = 0.7
+# The sheet is a grid of corners STEP px apart, and BEND px apart round the fold, each lifted off the linen.
+STEP, BEND = 0.5, 0.1
+# The fold: the bend's radius, so the folded edge stands twice that off the linen; how high the doubled sheet lies
+# away from the fold, and how far in from the edge it swells up to the bend, as a fold springs open a little.
+RADIUS, FLAT, SWELL = 2.6, 0.6, 34
+# The sheet does not lie quite flat: its swell to the fold rolls this many px up and down along it, slowly.
+ROLL = 0.35
 # The small creases a pressed fold leaves crowding it: so many to a PERIOD of it, so long, so far from the fold at
 # most, and each a little ridge or valley so steep within its reach.
-WRINKLES, WRINKLE_LENGTH, WRINKLE_FROM, WRINKLE_SLOPE, WRINKLE_REACH = 22, (8, 34), 7, (0.12, 0.3), (0.6, 1.6)
+WRINKLES, WRINKLE_LENGTH, WRINKLE_FROM, WRINKLE_SLOPE, WRINKLE_REACH = 30, (3, 12), 7, (0.12, 0.3), (0.4, 1.2)
 # The paper, and the light: the room's, and a low sun from up and to the left of the screen, as wide as a window seen
 # from across a room, so the shadow on the linen is dark and sharp where the sheet lies on it and paler and softer
 # where its edge stands up off it.
@@ -58,7 +57,7 @@ EXPOSURE = -0.2
 GRAIN, SOFT = 0.025, 0.5
 # The wear down the fold: the crack down it, how much of the ink it takes off, and the scratches beside it, so many to
 # a PERIOD of it, so long, so far from it at most.
-CRACK, SCRATCHES, SCRATCH_LENGTH, SCRATCH_FROM = 0.75, 40, (2, 10), 6
+CRACK, SCRATCHES, SCRATCH_LENGTH, SCRATCH_FROM = 0.8, 40, (1.5, 6), 6
 WEAR_WHITE = (232, 229, 222)
 
 
@@ -68,25 +67,35 @@ def linear(hex_colour):
 
 
 def along_fold(rng, count, reach, length, slant):
-    """Short strokes beside the fold, so many to a PERIOD of it: their middles within `reach` px of it, their lengths in
-    `length`, each turned off the fold's line by up to `slant` degrees. Each is (middle x, middle y, angle, length), y
-    down the sheet within one PERIOD, the angle from across the sheet."""
-    return [(EDGE / 2 + rng.normal(0, reach / 2), rng.uniform(0, PERIOD), 90 + rng.uniform(-slant, slant), rng.uniform(*length)) for _ in range(count)]
+    """Short strokes in from the folded edge, so many to a PERIOD of it: their middles within `reach` px of the bend,
+    their lengths in `length`, each turned off running into the fold by up to `slant` degrees, as a fold's creases run
+    into it. Each is (middle x, middle y, angle, length), y down the sheet within one PERIOD, the angle from across the
+    sheet."""
+    return [(EDGE - RADIUS - abs(rng.normal(0, reach / 2)), rng.uniform(0, PERIOD), rng.uniform(-slant, slant), rng.uniform(*length)) for _ in range(count)]
 
 
 def folded(rng):
     """The sheet's lift off the linen at each corner of its grid, rows down it from a little above its top to a little
     past its foot, columns across it from a little past the screen's left edge to its own edge. It repeats every
     PERIOD px down."""
-    xs = np.arange(-12, EDGE + STEP / 2, STEP)
+    top = EDGE - RADIUS  # the top of the bend
+    # Round the bend finely, and at the edge itself a last column straight down to the linen, the bend's hidden under
+    # half, so no light passes under it.
+    xs = np.concatenate([np.arange(-12, top, STEP), np.arange(top, EDGE, BEND), [EDGE, EDGE + 0.01]])
     ys = np.arange(-12, LENGTH + 12 + STEP / 2, STEP)  # down the sheet
     x, y = np.meshgrid(xs, ys)
-    from_fold = np.abs(x - EDGE / 2)
-    lift = VALLEY * from_fold - CREASE * np.clip(CREASE_REACH - from_fold, 0, None)
     phase = rng.uniform(0, 2 * np.pi, 2)
     turn = 2 * np.pi * y / PERIOD
-    lift += ROLL * (x / EDGE) * (np.sin(turn + phase[0]) + 0.5 * np.sin(2 * turn + phase[1]))
-    for mx, my, angle, length in along_fold(rng, WRINKLES, WRINKLE_FROM, WRINKLE_LENGTH, 12):
+    roll = ROLL * (np.sin(turn + phase[0]) + 0.5 * np.sin(2 * turn + phase[1]))
+    crest = 2 * RADIUS + roll
+    # Away from the fold the doubled sheet lies low, and it swells up to the bend's crest over SWELL px, easing in.
+    t = np.clip((x - (top - SWELL)) / SWELL, 0, 1)
+    lift = FLAT + (crest - FLAT) * t * t
+    # Over the bend, a quarter round down from its crest to halfway, at the edge.
+    over = x >= top
+    lift[over] = (crest - RADIUS + np.sqrt(np.clip(RADIUS**2 - (x - top) ** 2, 0, None)))[over]
+    lift[:, -1] = 0
+    for mx, my, angle, length in along_fold(rng, WRINKLES, WRINKLE_FROM, WRINKLE_LENGTH, 35):
         a = np.radians(angle)
         direction = np.array([np.cos(a), np.sin(a)])
         slope = rng.uniform(*WRINKLE_SLOPE) * rng.choice((-1, 1))
@@ -95,13 +104,13 @@ def folded(rng):
             dx, dy = x - mx, y - my - k * PERIOD
             t = np.clip(dx * direction[0] + dy * direction[1], -length / 2, length / 2)
             distance = np.hypot(dx - t * direction[0], dy - t * direction[1])
-            lift += slope * np.clip(reach - distance, 0, None)
-    return xs, ys, (lift - lift.min()).astype(np.float32)
+            lift += np.where(x < top, slope * np.clip(reach - distance, 0, None), 0)
+    return xs, ys, np.clip(lift, 0, None).astype(np.float32)
 
 
 def worn(rng):
-    """The wear down the fold, PERIOD px of it: the paper's white where the ink has cracked off down it, in a broken
-    line, and in scratches beside it. Drawn at four times the picture's density and brought down."""
+    """The wear along the folded edge, PERIOD px of it: the paper's white where the ink has cracked off round the bend,
+    in broken lines, and in scratches in from it. Drawn at four times the picture's density and brought down."""
     up = DENSITY * 4
     w, h = (WIDTH + SPILL) * up, PERIOD * up
     # Drawn three PERIODs tall and folded onto the middle one, so what crosses its top or foot comes back round.
@@ -112,14 +121,16 @@ def worn(rng):
         for k in range(3):
             draw.line([(x0 * up, (y0 + k * PERIOD) * up), (x1 * up, (y1 + k * PERIOD) * up)], fill=int(255 * strength), width=max(1, round(width * up)))
 
-    # The crack: down the fold, in short runs that wander a little, with gaps.
-    at = 0.0
-    while at < PERIOD:
-        run = rng.uniform(3, 16)
-        if rng.random() < 0.75:
-            off = rng.normal(0, 0.25, 2)
-            stroke(EDGE / 2 + off[0], at, EDGE / 2 + off[1], at + run, rng.uniform(0.25, 0.6), CRACK * rng.uniform(0.5, 1))
-        at += run + rng.uniform(0.5, 4)
+    # The crack: round the bend, where the print is stretched over it, in short runs that wander a little, with gaps,
+    # and the very edge worn to the paper in places.
+    for line, chance, width, strength in ((EDGE - RADIUS * 0.6, 0.75, (0.25, 0.6), (0.5, 1)), (EDGE - 0.3, 0.55, (0.3, 0.7), (0.3, 0.7))):
+        at = 0.0
+        while at < PERIOD:
+            run = rng.uniform(3, 16)
+            if rng.random() < chance:
+                off = rng.normal(0, 0.2, 2)
+                stroke(line + off[0], at, line + off[1], at + run, rng.uniform(*width), CRACK * rng.uniform(*strength))
+            at += run + rng.uniform(0.5, 4)
     for mx, my, angle, length in along_fold(rng, SCRATCHES, SCRATCH_FROM, SCRATCH_LENGTH, 25):
         a = np.radians(angle)
         dx, dy = np.cos(a) * length / 2, np.sin(a) * length / 2
@@ -160,7 +171,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         spec = {"width": WIDTH, "length": LENGTH, "period": PERIOD, "density": DENSITY, "edge": EDGE, "spill": SPILL}
         spec |= {"samples": args.samples, "paper": linear(PAPER), "room": ROOM, "sun": SUN, "sun_angle": SUN_ANGLE, "sun_from": SUN_FROM, "exposure": EXPOSURE}
-        spec |= {"xs": [float(xs[0]), float(xs[-1]), len(xs)], "ys": [float(ys[0]), float(ys[-1]), len(ys)]}
+        spec |= {"xs": xs.round(3).tolist(), "ys": [float(ys[0]), float(ys[-1]), len(ys)]}
         lift.tofile(os.path.join(work, "lift.f32"))
         with open(os.path.join(work, "spec.json"), "w") as out:
             json.dump(spec, out)
