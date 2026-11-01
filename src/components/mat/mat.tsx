@@ -212,26 +212,32 @@ export const Mat = ({ children, className }: MatProps) => {
             {/* Where the lamp lights the leather brighter than it was photographed, which multiplying cannot show,
                 the rest of its light is added over it. */}
             <canvas ref={past} aria-hidden className={`${LAID} mix-blend-plus-lighter`} style={spread} />
-            <img
-              src={`/objects/mat/desk-${geometry.id}.avif`}
-              alt=""
-              draggable={false}
-              className={LAID}
-              style={over(geometry, 0, 0, ...plate.size)}
-            />
-            {/* The watch's dial again over the plate's, its hands at the viewer's time. */}
-            {DIALS[geometry.id] && <WatchHands plate={geometry.id} className={LAID} style={over(geometry, ...DIALS[geometry.id]!.dial)} />}
-            {/* The props seen from a camera of their own, over the plate where they stand on it. */}
-            {Object.entries(PORTRAITS[geometry.id] ?? {}).map(([prop, seen]) => (
+            {/* The plate, the watch and the props share a layer of their own, so the strip opening or folding over
+                them moves them as one. In the strip's layer the watch's canvas lands on the screen's pixels and the
+                plate on the page's, so the dial jumped a pixel against its watch as the strip's edge went by. The
+                light stays out of it: blended inside a layer of its own, it no longer reaches the leather. */}
+            <div className="pointer-events-none absolute inset-0 z-1 will-change-transform">
               <img
-                key={prop}
-                src={`/objects/mat/desk-${geometry.id}-${prop}.avif`}
+                src={`/objects/mat/desk-${geometry.id}.avif`}
                 alt=""
                 draggable={false}
                 className={LAID}
-                style={over(geometry, ...seen.picture)}
+                style={over(geometry, 0, 0, ...plate.size)}
               />
-            ))}
+              {/* The watch's dial again over the plate's, its hands at the viewer's time. */}
+              {DIALS[geometry.id] && <WatchHands plate={geometry.id} className={LAID} style={over(geometry, ...DIALS[geometry.id]!.dial)} />}
+              {/* The props seen from a camera of their own, over the plate where they stand on it. */}
+              {Object.entries(PORTRAITS[geometry.id] ?? {}).map(([prop, seen]) => (
+                <img
+                  key={prop}
+                  src={`/objects/mat/desk-${geometry.id}-${prop}.avif`}
+                  alt=""
+                  draggable={false}
+                  className={LAID}
+                  style={over(geometry, ...seen.picture)}
+                />
+              ))}
+            </div>
           </>
         )}
 
