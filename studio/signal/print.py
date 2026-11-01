@@ -60,7 +60,7 @@ CATS = [
     ("ledge", 0.5, 0.62, True),
     ("crouch", 0.5, 0.93, True),
     ("nap", 0.24, 0.95, False),
-    ("walk", 0.5, 1.0, True),
+    ("stand", 0.56, 0.99, False),
     ("tabby", 0.52, 0.9, False),
     ("piper", 0.36, 0.92, False),
     ("sleep", 0.27, 0.86, True),
@@ -70,9 +70,6 @@ CATS = [
     ("sniff", 0.32, 0.95, False),
     ("roof", 0.5, 0.97, True),
 ]
-# The cats whose photographs end above their paws: their legs go on behind the post's edge, which covers them this far
-# past their feet, as a share of the width.
-BEHIND_POST, BEHIND = {"walk"}, 0.04
 GAP = 0.05  # between one cat and the next, as a share of the width
 # A phone shows the whole picture down the spine, so its print spreads the cats evenly down the post to this far from
 # its foot, as a share of the width.
@@ -101,7 +98,7 @@ def cats(w):
         cat = Image.open(os.path.join(HERE, "art", "cats", f"{name}-cut.png"))
         scale = SIZE * tall * w / (ground * cat.height)
         cat = cat.resize((round(cat.width * scale), round(cat.height * scale)), Image.LANCZOS)
-        out.append((cat.transpose(Image.FLIP_LEFT_RIGHT) if mirror else cat, ground, name in BEHIND_POST))
+        out.append((cat.transpose(Image.FLIP_LEFT_RIGHT) if mirror else cat, ground))
     return out
 
 
@@ -149,8 +146,8 @@ def lay_cats(signal, air, spread=False):
     laid = cats(w)
     gap = GAP * w
     if spread:
-        gap = (signal.height - PHONE_FOOT * w - y - sum(cat.width for cat, _, _ in laid)) / (len(laid) - 1)
-    for cat, ground, behind in laid:
+        gap = (signal.height - PHONE_FOOT * w - y - sum(cat.width for cat, _ in laid)) / (len(laid) - 1)
+    for cat, ground in laid:
         length = cat.width
         # A quarter turn clockwise: the cat's up is the strip's right, its feet on a line down the strip.
         feet = np.array([cat.height * (1 - ground), cat.width / 2])
@@ -164,15 +161,6 @@ def lay_cats(signal, air, spread=False):
         centre = y + length / 2
         at = (round(edge(centre) - 0.05 * w - feet[0]), round(centre - feet[1]))
         out.alpha_composite(daylight(cat, air[np.clip(at[1] + np.arange(cat.height), 0, len(air) - 1)]), dest=(max(at[0], 0), at[1]), source=(max(-at[0], 0), 0))
-        if behind:
-            # Its photograph ends above its paws, so its legs go on behind the post's near edge: the post is laid
-            # back over them, from BEHIND past its feet.
-            top, bottom = max(at[1], 0), min(at[1] + cat.height, signal.height)
-            ys, xs = np.mgrid[top:bottom, 0:w]
-            cover = (xs < edge(ys) - 0.05 * w + BEHIND * w) & (np.asarray(signal.getchannel("A"))[top:bottom] > 128)
-            band = np.asarray(out)[top:bottom].copy()
-            band[cover] = np.asarray(signal)[top:bottom][cover]
-            out.paste(Image.fromarray(band, "RGBA"), (0, top))
         y += length + gap
         if y > signal.height:
             break

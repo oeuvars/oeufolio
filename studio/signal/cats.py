@@ -61,7 +61,7 @@ def cut(name, file):
 
 
 for name, file in {
-    "walk": "walk.png",
+    "stand": "stand.jpg",
     "ledge": "ledge.jpg",
     "sleep": "sleep.jpg",
     "sniff": "sniff.jpg",
