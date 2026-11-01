@@ -4,7 +4,7 @@
 # ///
 """The shadow two strips' edges leave on the strip after them, rendered, in place of a drop shadow.
 
-    uv run studio/edgecast/edgecast.py [--only mat|contact|spine] [--samples 1024] [--proof DIR]
+    uv run studio/edgecast/edgecast.py [--only mat|contact] [--samples 1024] [--proof DIR]
 
 The extras strip is a leather mat, MAT_THICK thick, lying on the contact strip; the spine is paper torn down its
 edge, lying on the linen strip's card. render.py builds each edge in Blender, the mat's cut burnished round and the
@@ -22,10 +22,8 @@ mat's lit edge is leather, so its light is a layer of its own, mat-cast-light.we
 is a leather mat as well, cut and burnished as the green one is, lying on the walnut desk past the folders:
 contact-cast.webp and contact-cast-light.webp.
 
-The spine is paper too, printed blue with the traffic signal, torn down its whole length with no tab, lying on the
-linen strip's card in its sleeve: public/objects/spine-cast.webp. Its print lying flat catches no more light at its
-edge than on its face, so it has no light layer. Its tear bites in from the strip's edge (SiteShell's tear, not outward), so its
-frame runs SPINE_FRAME, further in.
+The spine is paper too, printed blue with the traffic signal and torn down its whole length: studio/poster/tear.py
+renders its tear with the paper it bares and the shadow it casts, as it does the poster's.
 """
 
 import argparse
@@ -60,11 +58,8 @@ WALNUT = "#1e1610"
 # Each leather mat: its name, its leather and what it lies on.
 LEATHERS = (("mat", MAT, CONTACT), ("contact", CONTACT, WALNUT))
 
-# The spine's tear bites up to REACH * 1.4 in from its edge, so its frame starts further in.
-SPINE_FRAME = (-16.0, 34.0)
 # The spine's print at its edge, the signal's blue, and the card in the linen strip's sleeve, under it.
 SPINE, CARD = "#1e5a96", "#fbf7eb"
-SPINE_SEED = 7
 
 # SiteShell's tear, which cuts the work strip: TEAR_LENGTH, the work strip's seed and the core's reach and grain,
 # its tab's top (tabTops) and height (tabHeights over tabSpan, by band and protrude in rem, useStackMetrics).
@@ -203,7 +198,7 @@ def save(ratio, inward, name, proof, frame=FRAME, coloured=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", choices=("mat", "contact", "spine"))
+    parser.add_argument("--only", choices=("mat", "contact"))
     parser.add_argument("--samples", type=int, default=1024)
     parser.add_argument("--proof")
     args = parser.parse_args()
@@ -219,16 +214,6 @@ def main():
         rows = ratio[8:-8].mean(axis=0, keepdims=True)
         save(np.repeat(rows, DENSITY, axis=0), np.repeat(inward[:1], DENSITY, axis=0), f"{name}-cast", args.proof, coloured=True)
 
-    if args.only in (None, "spine"):
-        # Torn its whole length, so its curl swells all the way down.
-        edge = tear([], SPINE_SEED, outward=False)
-        spec = {"kind": "poster", "thick": PAPER_THICK, "length": TEAR_LENGTH, "past": 120, "curl": CURL, "edge": edge.tolist(), "lift": curl([], np.random.default_rng(71)).tolist()}
-        spec |= {"colour": linear(SPINE), "roughness": 0.8, "under": linear(CARD)}
-        rows = np.mod((np.arange((TEAR_LENGTH + 240) * DENSITY) + 0.5) / DENSITY - 120, TEAR_LENGTH)
-        ratio, inward = render(spec, args.samples, np.interp(rows, np.arange(TEAR_LENGTH + 1), edge), SPINE_FRAME)
-        top = 120 * DENSITY
-        part = slice(top, top + TEAR_LENGTH * DENSITY)
-        save(ratio[part], inward[part], "spine-cast", args.proof, SPINE_FRAME, coloured=True)
 
 
 if __name__ == "__main__":
