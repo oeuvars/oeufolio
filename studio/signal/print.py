@@ -64,7 +64,7 @@ CATS = [
     ("tabby", 0.52, 0.9, False),
     ("piper", 0.36, 0.92, False),
     ("sleep", 0.27, 0.86, True),
-    ("bw-sit", 0.5, 0.97, False),
+    ("calico", 0.42, 0.99, False),
     ("bw-stroll", 0.64, 1.0, False),
     ("doze", 0.36, 0.97, True),
     ("sniff", 0.32, 0.95, False),
@@ -74,6 +74,8 @@ GAP = 0.05  # between one cat and the next, as a share of the width
 # A phone shows the whole picture down the spine, so its print spreads the cats evenly down the post to this far from
 # its foot, as a share of the width.
 PHONE_FOOT = 0.6
+# How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
+POLE_REPEAT = 200
 # A phone shows the print about half as wide as a wide screen does, and the whole of its height: its screen is ruled
 # this much coarser, so its dots are as large on the screen and it still reads as print, and its sky only goes as pale
 # down the whole post as a wide screen's goes down what it shows of it.
@@ -131,6 +133,15 @@ def upright(signal):
         out[y] = np.roll(rgba[y], d, axis=0)
         if d > 0:
             out[y, :d] = 0
+    # Past where the post runs off the render's left edge, what is left of it is only a sliver, which stood straight
+    # narrows to a point. The post is a plain painted pole, the same all the way down, so those rows are its last whole
+    # stretch again, repeated down to the foot.
+    alpha = np.asarray(signal.getchannel("A")) > 128
+    whole = [y for y in rows if alpha[y, 0] == 0]
+    last = whole[-1]
+    stretch = out[last - POLE_REPEAT : last]
+    for y in range(last, signal.height):
+        out[y] = stretch[(y - last) % POLE_REPEAT]
     return Image.fromarray(out, "RGBA")
 
 

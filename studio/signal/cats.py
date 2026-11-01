@@ -71,7 +71,7 @@ for name, file in {
     "tabby": "tabby.jpg",
     "piper": "piper.jpg",
     "doze": "doze.jpg",
-    "bw-sit": "bw-sit.jpg",
+    "calico": "calico.jpg",
     "roof": "roof.jpg",
 }.items():
     cut(name, file)
