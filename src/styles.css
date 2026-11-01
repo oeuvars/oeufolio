@@ -204,11 +204,16 @@
 }
 
 @layer base {
-  /* Every page is laid in a fixed layer of its own and the document never scrolls, so a quick drag on a phone must
-     not rubber-band the document and show its bare colour past the page. */
+  /* A quick drag on a phone must not rubber-band the document and show its bare colour past the page. */
   html,
   body {
     overscroll-behavior: none;
+  }
+
+  /* The stack is laid in a fixed layer of its own, so where it is the document never scrolls. Pages outside it (the
+     résumé, not found) scroll the document as usual. */
+  body:has([data-shell]) {
+    overflow: hidden;
   }
 
   html {
@@ -218,7 +223,6 @@
   body {
     margin: 0;
     min-height: 100%;
-    overflow: hidden;
     background-color: #1d1c1a;
     color: #2f2e1d;
     font-family: var(--font-sans);

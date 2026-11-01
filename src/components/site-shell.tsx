@@ -870,6 +870,7 @@ export const SiteShell = ({ children }: SiteShellProps) => {
         </defs>
       </svg>
       <motion.main
+        data-shell
         className="fixed inset-0 overflow-hidden bg-[#1f1e1b]"
         style={{ '--band-w': `${band}px`, '--protrude': `${protrude}px` } as CSSProperties}
       >
