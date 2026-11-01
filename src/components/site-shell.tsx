@@ -101,15 +101,16 @@ const CLOTH_TAB_HANDOVER = 20
 // Where a strip's rendered edge lies, from its edge, and how wide it runs (studio/edgecast FRAME).
 const EDGECAST_FROM = -6
 const EDGECAST_SPAN = 40
-// The spine's tear, rendered as the poster's is (studio/poster/tear.py --only spine): its print cut along the line the
-// tear wanders on in the TEAR_WIDTH it bites in from the strip's edge (spine-edge), the white paper it bares past the
-// print and its fibres (spine-core), and the shadow the lifted paper leaves on what lies beside it (spine-cast), each
-// laid from the tile's start, FRAME as the poster's. It runs one tear's length down, and the spine has no tab.
-const spineLayer = (src: string): CSSProperties => ({
-  left: `calc(100% - ${TEAR_WIDTH - EDGECAST_FROM}px)`,
-  width: EDGECAST_SPAN,
-  backgroundImage: `url(${src})`,
-  backgroundSize: `${EDGECAST_SPAN}px ${TEAR_LENGTH}px`,
+// The spine is a window: the signal and its cats are the view outside it, and down its right edge stands the window's
+// frame, rendered (studio/signal/window.py), a WINDOW.across px wide picture whose glass meets the frame WINDOW.glass px
+// in from its left and whose frame meets the page at its WINDOW.wall px. It repeats down the spine every WINDOW.length
+// px. A phone's narrow spine has it at WINDOW.phone its size.
+const WINDOW = { across: 51, glass: 1, wall: 27, length: 1600, phone: 0.6 }
+const windowFrame = (scale: number): CSSProperties => ({
+  left: `calc(100% - ${WINDOW.wall * scale}px)`,
+  width: WINDOW.across * scale,
+  backgroundImage: 'url(/objects/spine-window.webp)',
+  backgroundSize: `${WINDOW.across * scale}px ${WINDOW.length * scale}px`,
   backgroundRepeat: 'repeat-y',
 })
 // A handmade sheet's deckle mask runs round its tab too (studio/paper/edge.py): it begins DECKLE_IN px in from the
@@ -872,21 +873,19 @@ export const SiteShell = ({ children }: SiteShellProps) => {
             where it stands beside the turned stack, so the stack's pages take the window's width past it. */}
         <aside
           className="strip"
-          style={{ ...stripStyle(spineTone, 0, stack + 1, { left: 0, width: spine }), '--torn-core': 'url(/objects/spine-edge.webp)', filter: 'none' } as CSSProperties}
+          style={{ ...stripStyle(spineTone, 0, stack + 1, { left: 0, width: spine }), filter: 'none' }}
         >
-          {/* The shadow the torn paper leaves and the white core it bares lie under the print, which its mask cuts back
-              to its own line. */}
-          <div aria-hidden className="pointer-events-none absolute inset-y-0" style={spineLayer('/objects/spine-cast.webp')} />
-          <div aria-hidden className="pointer-events-none absolute inset-y-0" style={spineLayer('/objects/spine-core.webp')} />
           <div aria-hidden className="torn" style={grained()} />
-          {/* A traffic signal printed in four colours, a rose, a sunflower with an eye and a lily pad for its
-              lamps (studio/signal). It runs out to the tear, which cuts it as it cuts the paper, and its post runs on down
-              past the foot of the strip, so a short window cuts it there. */}
+          {/* The view out of the window: a traffic signal printed in four colours, a rose, a sunflower with an eye and a
+              lily pad for its lamps (studio/signal). Its post runs on down past the foot of the window, so a short window
+              cuts it there. */}
           <Link to="/" aria-label={profile.handle} className="torn">
             {/* A phone shows the whole post down its spine, so its print spreads the cats evenly down it, and it is cut
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
             <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
           </Link>
+          {/* The window's frame down its right edge, where it meets the folders, and the shadow it leaves on them. */}
+          <div aria-hidden className="pointer-events-none absolute inset-y-0" style={windowFrame(mobile ? WINDOW.phone : 1)} />
         </aside>
         {/* On a phone the stack, turned on its side: its start at the window's foot, its depth across the window past
             the spine, under whose torn edge it runs. */}

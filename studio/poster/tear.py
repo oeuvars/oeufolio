@@ -25,10 +25,6 @@ each layout. For each it writes, one TEAR_LENGTH long, repeating:
 - poster-core-<layout>.webp: the bared paper and its fibres in their own colour and light, FRAME across, at DENSITY,
   for SiteShell to lay under the print;
 - poster-cast-<layout>.webp: the shadow on the mat, as studio/edgecast writes it, which SiteShell lays as before.
-
-The spine is torn the same way (--only spine), its print's line wandering in the TEAR_WIDTH tile its tear bites in from
-the strip's edge, baring a wider rim of white core most of the way down, as torn printed paper does, and with no tab:
-spine-edge.webp, spine-core.webp and spine-cast.webp, one for both layouts.
 """
 
 import argparse
@@ -47,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "public", "objects")
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "edgecast"))
-from edgecast import CARD, CURL, CURL_LIFT, FRAME, LAYOUTS, MAT, PAPER_THICK, POSTER, SPINE, TEAR_LENGTH, TEAR_WIDTH, calm_of, curl, linear  # noqa: E402
+from edgecast import CURL, CURL_LIFT, FRAME, LAYOUTS, MAT, PAPER_THICK, POSTER, TEAR_LENGTH, TEAR_WIDTH, calm_of, curl, linear  # noqa: E402
 
 MM = 2.4  # CSS px to the mm, at the mat's rulers' scale
 EDGE_DENSITY = 6  # pixels of the print's mask to the CSS px
@@ -67,10 +63,6 @@ FIBRE, FIBRE_WIDTH, THROUGH = (1.4, 0.35), (0.03, 0.3), 0.6
 PER_PX = 36.0  # fibres to the square px where the core is whole, enough to stop all light within a px of it
 THIN = 0.35  # how gradually the core thins across its line, in CSS px
 PULLED = 0.5  # fibres pulled out past the core, to each px down the tear
-# The spine is printed paper torn its whole length, with no tab. Its tear bites in from the strip's edge, so its print's
-# line lies in the middle of the TEAR_WIDTH tile that ends there; and as torn printed paper does, it bares a far wider
-# rim of white core than the poster's thin stock, most of the way down, from nothing to SPINE_RIM px.
-SPINE_LINE, SPINE_SWING, SPINE_RIM, SPINE_HOLD = 6.0, 3.4, 4.2, 0.3
 
 
 def octave(rng, sigma, n):
@@ -79,24 +71,22 @@ def octave(rng, sigma, n):
     return field / field.std()
 
 
-def lines(layout, rng, spine=False):
+def lines(layout, rng):
     """The tear down one length, at FIELD points to the px: the print's line, the core's past it, how settled into
     the straight edge each row is (0 at the tab, 1 away from it) and how far the strip lifts there."""
-    calm = [] if spine else calm_of(layout)
-    centre, swing, most, hold_from = (SPINE_LINE, SPINE_SWING, SPINE_RIM, SPINE_HOLD) if spine else (LINE, SWING, RIM, -0.2)
     y = (np.arange(TEAR_LENGTH * FIELD) + 0.5) / FIELD
     wander = sum(amount * octave(rng, sigma, FIELD) for sigma, amount in OCTAVES)
     wander /= np.sqrt(sum(amount**2 for _, amount in OCTAVES))
     settled = np.ones_like(y)
-    for start, end in calm:
+    for start, end in calm_of(layout):
         f = np.clip(np.maximum(start - y, y - end) / EASE, 0, 1)
         settled = np.minimum(settled, f * f * (3 - 2 * f))
-    line = settled * (centre + swing * np.tanh(wander / 1.6))
+    line = settled * (LINE + SWING * np.tanh(wander / 1.6))
     # The rim: there where the tear ran so the core held on.
     # Only in stretches: elsewhere the print and the core gave way together, and the edge is the print's own.
-    hold = np.clip(hold_from + 0.6 * octave(rng, 22, FIELD) + 0.3 * octave(rng, 5, FIELD), 0, 1)
-    rim = settled * most * hold**1.3
-    lift = np.interp(y, np.arange(TEAR_LENGTH + 1), curl(calm, rng))
+    hold = np.clip(-0.2 + 0.6 * octave(rng, 22, FIELD) + 0.3 * octave(rng, 5, FIELD), 0, 1)
+    rim = settled * RIM * hold**1.3
+    lift = np.interp(y, np.arange(TEAR_LENGTH + 1), curl(calm_of(layout), rng))
     return line, line + rim, settled, lift
 
 
@@ -116,11 +106,9 @@ def fibres(rng, cx, cy, heading, length, width, points=8):
     return x, y, radius
 
 
-def tear(layout, samples, proof, spine=False):
-    rng = np.random.default_rng(97 if spine else 83 if layout == "wide" else 89)
-    line, core, settled, lift = lines(layout, rng, spine)
-    name = "spine" if spine else "poster"
-    suffix = "" if spine else f"-{layout}"
+def tear(layout, samples, proof):
+    rng = np.random.default_rng(83 if layout == "wide" else 89)
+    line, core, settled, lift = lines(layout, rng)
     rim = core - line
     rows = len(line)
 
@@ -134,7 +122,6 @@ def tear(layout, samples, proof, spine=False):
     d = core[:, None] - x[None, :]
     # Past the print, only as many as the core held on there: where the two gave way together, a few stray ones.
     bared = np.clip(rim / 0.6, 0.12, 1)[:, None]
-    # The spine's tile is only TEAR_WIDTH px wide in from its edge, so its fibres start nearer the print.
     past = np.where(x[None, :] > line[:, None], bared, 1.0)
     density = PER_PX / (1 + np.exp(-d / THIN)) * past * (x[None, :] > line[:, None] - 1.0) * settled[:, None] ** 0.5
     n = rng.poisson(density / FIELD**2)
@@ -188,7 +175,7 @@ def tear(layout, samples, proof, spine=False):
 
     with tempfile.TemporaryDirectory() as work:
         np.savez(os.path.join(work, "tear.npz"), sizes=sizes, points=points, radius=radius, ys=ys, print_x=print_x, print_z=print_z, core_x=core_x, core_z=core_z)
-        spec = {"paper": linear(PAPER_HEX), "print": linear(SPINE if spine else POSTER), "under": linear(CARD if spine else MAT), "through": THROUGH, "rows": (-MARGIN, TEAR_LENGTH + MARGIN)}
+        spec = {"paper": linear(PAPER_HEX), "print": linear(POSTER), "under": linear(MAT), "through": THROUGH, "rows": (-MARGIN, TEAR_LENGTH + MARGIN)}
         spec |= {"edge_frame": (0, TEAR_WIDTH), "edge_density": EDGE_DENSITY, "frame": FRAME, "density": DENSITY, "samples": samples}
         with open(os.path.join(work, "spec.json"), "w") as out:
             json.dump(spec, out)
@@ -206,7 +193,7 @@ def tear(layout, samples, proof, spine=False):
     pixels = np.zeros(edge.shape + (4,), np.uint8)
     pixels[..., :3] = 255
     pixels[..., 3] = np.clip(edge * 255 + 0.5, 0, 255).astype(np.uint8)
-    Image.fromarray(pixels).save(os.path.join(target, f"{name}-edge{suffix}.webp"), lossless=True, quality=100, method=6)
+    Image.fromarray(pixels).save(os.path.join(target, f"poster-edge-{layout}.webp"), lossless=True, quality=100, method=6)
 
     # The bared paper in its own light: what it sends back over what the same paper lying flat does, times that
     # paper's colour, so it is as white as paper is on the page, and shaded only where it is.
@@ -215,13 +202,13 @@ def tear(layout, samples, proof, spine=False):
     colour = np.clip(colour, 0, 1)
     srgb = np.where(colour <= 0.0031308, colour * 12.92, 1.055 * colour ** (1 / 2.4) - 0.055)
     rgba = np.dstack([srgb, alpha])
-    Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(target, f"{name}-core{suffix}.webp"), lossless=True, quality=100, method=6)
+    Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(target, f"poster-core-{layout}.webp"), lossless=True, quality=100, method=6)
 
     dark = np.clip(1 - cast / np.maximum(bare, 1e-5), 0, 1)
     shadow = np.zeros(dark.shape + (4,), np.uint8)
     shadow[..., 3] = (dark * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(shadow).save(os.path.join(target, f"{name}-cast{suffix}.webp"), lossless=True, quality=100, method=6)
-    print(f"TEAR {name}{suffix} edge {edge.shape[::-1]}, core {alpha.shape[::-1]}, darkest {dark.max():.3f}")
+    Image.fromarray(shadow).save(os.path.join(target, f"poster-cast-{layout}.webp"), lossless=True, quality=100, method=6)
+    print(f"TEAR {layout} edge {edge.shape[::-1]}, core {alpha.shape[::-1]}, darkest {dark.max():.3f}")
 
 
 PAPER_HEX = "#" + "".join(f"{round(v * 255):02x}" for v in PAPER)
@@ -238,18 +225,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--samples", type=int, default=128)
     parser.add_argument("--layout", choices=tuple(LAYOUTS))
-    parser.add_argument("--only", choices=("poster", "spine"))
     parser.add_argument("--proof", help="write into this folder, not public/objects")
     args = parser.parse_args()
     if args.proof:
         os.makedirs(args.proof, exist_ok=True)
-    if args.only in (None, "poster"):
-        for layout in LAYOUTS:
-            if args.layout in (None, layout):
-                tear(layout, args.samples, args.proof)
-    if args.only in (None, "spine"):
-        # It has no tab, so one tear serves both layouts.
-        tear("wide", args.samples, args.proof, spine=True)
+    for layout in LAYOUTS:
+        if args.layout in (None, layout):
+            tear(layout, args.samples, args.proof)
 
 
 if __name__ == "__main__":
