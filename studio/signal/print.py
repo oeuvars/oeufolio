@@ -19,7 +19,7 @@ holes in the shadows, as an offset screen does. The screens are drawn at three t
 down, so the dots' edges are soft as printed dots are and not stepped.
 
 Writes public/objects/signal.avif: the inks on white paper, which the page multiplies onto the spine's own paper; and
-public/objects/signal-phone.avif, the same with the cats spread evenly down the whole post, for a phone, which shows
+public/objects/signal-phone.avif, the same with the post stood straight and run on down, for a phone, which shows
 the whole of it down its spine.
 """
 
@@ -71,14 +71,11 @@ CATS = [
     ("roof", 0.5, 0.97, True),
 ]
 GAP = 0.05  # between one cat and the next, as a share of the width
-# A phone shows the whole picture down the spine, so its print spreads the cats evenly down the post to this far from
-# its foot, as a share of the width.
-PHONE_FOOT = 0.6
 # How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
 POLE_REPEAT = 200
 # A phone's spine is about fourteen times as tall as the folded sheet on it is wide (14.0 on a 402 by 874 phone, 13.5
 # on a 390 by 844 one, 15.0 on a 430 by 932 one): its print is as tall as that, times its width, so the whole of the
-# signal's width shows down the spine and the post runs on down, the cats spread down all of it.
+# signal's width shows down the spine and the post runs on down past the cats.
 PHONE_TALL = 14
 # A phone's spine shows the print about 62 px wide, 186 device px on a phone's 3x screen: it is sent PHONE_SENT px wide,
 # about as many as it is shown, so the phone does not shrink the dots into moire, and its screen is ruled this much as
@@ -154,7 +151,8 @@ def upright(signal, tall):
 
 def lay_cats(signal, air, spread=False):
     """Pastes the cats down the post of the signal, an RGBA image, under the sky air, a colour per row, and returns
-    it: GAP apart, or spread evenly down the whole post to PHONE_FOOT from its foot, each pasted over the post."""
+    it: GAP apart down from the signal, each pasted over the post. A phone's taller print keeps the same gaps, so its
+    post runs on bare below the last cat."""
     w = signal.width
     rows, left, right = post(signal, whole=not spread)
     edge = lambda y: right[1] + right[0] * y
@@ -163,8 +161,6 @@ def lay_cats(signal, air, spread=False):
     y = rows[0] + 0.12 * w
     laid = cats(w)
     gap = GAP * w
-    if spread:
-        gap = (signal.height - PHONE_FOOT * w - y - sum(cat.width for cat, _ in laid)) / (len(laid) - 1)
     for cat, ground in laid:
         length = cat.width
         # A quarter turn clockwise: the cat's up is the strip's right, its feet on a line down the strip.

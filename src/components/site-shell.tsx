@@ -886,7 +886,7 @@ export const SiteShell = ({ children }: SiteShellProps) => {
               its lamps (studio/signal), multiplied onto the paper, so its folds and facets shade the ink. It runs out to
               the sheet's edge, and its post runs on down past the foot of the spine, so a short window cuts it there. */}
           <Link to="/" aria-label={profile.handle} className="absolute inset-y-0 left-0" style={{ width: SHEET.edge * (spine / SHEET.width) }}>
-            {/* A phone shows the whole post down its spine, so its print spreads the cats evenly down it, and it is cut
+            {/* A phone shows the whole post down its spine, so its print stands the post straight down it, and it is cut
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
             <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
           </Link>
