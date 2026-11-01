@@ -19,6 +19,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Quaternion
 
@@ -93,9 +94,10 @@ def grain_coords(nodes, links, along):
     return joined.outputs["Vector"]
 
 
-def painted(name, colour, dirty, along):
-    """Old paint on pine: its colour with dirt gathered in patches and in the grain's hollows, the wood's grain showing
-    up through its coats in long wavering ridges, and the brush's strokes dragged along the board."""
+def painted(name, colour, dirty, along, beaded=False):
+    """Old paint, eggshell, on pine: its colour with a little dirt in patches, the brush's strokes dragged along the board
+    in its sheen and its surface, and the wood's grain only just showing up through its coats. A beaded moulding's run
+    of beads, `beaded`, is cut into its surface every BEAD_PITCH px along it."""
     material = bpy.data.materials.new(name)
     nodes, links = material.node_tree.nodes, material.node_tree.links
     shader = nodes["Principled BSDF"]
@@ -104,54 +106,109 @@ def painted(name, colour, dirty, along):
     patches.inputs["Scale"].default_value = 0.05
     patches.inputs["Detail"].default_value = 4
     links.new(periodic(nodes, links, 1.0, 1.0), patches.inputs["Vector"])
-    # The grain: bands across the board, every couple of px, bent by the wood's figure.
     grain = nodes.new("ShaderNodeTexWave")
     grain.wave_type = "BANDS"
     grain.bands_direction = "X"
-    grain.wave_profile = "SAW"
-    grain.inputs["Scale"].default_value = 0.13
-    grain.inputs["Distortion"].default_value = 7.0
-    grain.inputs["Detail"].default_value = 3
-    grain.inputs["Detail Scale"].default_value = 0.6
+    grain.inputs["Scale"].default_value = 0.11
+    grain.inputs["Distortion"].default_value = 4.0
+    grain.inputs["Detail"].default_value = 2
     links.new(coords, grain.inputs["Vector"])
-    # The brush: its bristles' furrows, fine across the board and long along it.
     stretch = nodes.new("ShaderNodeMapping")
-    stretch.inputs["Scale"].default_value = (1.8, 0.05, 0.05)
+    stretch.inputs["Scale"].default_value = (2.4, 0.04, 0.04)
     links.new(coords, stretch.inputs["Vector"])
     brush = nodes.new("ShaderNodeTexNoise")
     brush.inputs["Scale"].default_value = 1.0
-    brush.inputs["Detail"].default_value = 6
+    brush.inputs["Detail"].default_value = 8
+    brush.inputs["Roughness"].default_value = 0.6
     links.new(stretch.outputs["Vector"], brush.inputs["Vector"])
-    # Dirt in the grain's hollows and in patches.
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.45
     ramp.color_ramp.elements[0].color = (*colour, 1)
-    ramp.color_ramp.elements[1].position = 0.95
+    ramp.color_ramp.elements[1].position = 0.85
     ramp.color_ramp.elements[1].color = (*dirty, 1)
-    hollows = nodes.new("ShaderNodeMath")
-    hollows.operation = "MULTIPLY_ADD"
-    links.new(grain.outputs["Fac"], hollows.inputs[0])
-    hollows.inputs[1].default_value = -0.12
-    links.new(patches.outputs["Fac"], hollows.inputs[2])
-    links.new(hollows.outputs[0], ramp.inputs["Fac"])
+    links.new(patches.outputs["Fac"], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], shader.inputs["Base Color"])
-    # The strokes wear the paint's sheen unevenly.
     sheen = nodes.new("ShaderNodeMapRange")
-    sheen.inputs["To Min"].default_value = 0.36
-    sheen.inputs["To Max"].default_value = 0.62
+    sheen.inputs["To Min"].default_value = 0.55
+    sheen.inputs["To Max"].default_value = 0.78
     links.new(brush.outputs["Fac"], sheen.inputs["Value"])
     links.new(sheen.outputs["Result"], shader.inputs["Roughness"])
+    shader.inputs["Specular IOR Level"].default_value = 0.35
     ridges = nodes.new("ShaderNodeBump")
-    ridges.inputs["Strength"].default_value = 0.55
-    ridges.inputs["Distance"].default_value = 0.25
+    ridges.inputs["Strength"].default_value = 0.12
+    ridges.inputs["Distance"].default_value = 0.2
     links.new(grain.outputs["Fac"], ridges.inputs["Height"])
     strokes = nodes.new("ShaderNodeBump")
-    strokes.inputs["Strength"].default_value = 0.35
-    strokes.inputs["Distance"].default_value = 0.2
+    strokes.inputs["Strength"].default_value = 0.3
+    strokes.inputs["Distance"].default_value = 0.15
     links.new(brush.outputs["Fac"], strokes.inputs["Height"])
     links.new(ridges.outputs["Normal"], strokes.inputs["Normal"])
-    links.new(strokes.outputs["Normal"], shader.inputs["Normal"])
+    last = strokes
+    if beaded:
+        # |sin| along the run: a bead every BEAD_PITCH px, pinched to a reel between. The pitch divides the period.
+        coord = nodes.new("ShaderNodeTexCoord")
+        split = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(coord.outputs["Object"], split.inputs["Vector"])
+        phase = nodes.new("ShaderNodeMath")
+        phase.operation = "MULTIPLY"
+        links.new(split.outputs["Y" if along == "y" else "X"], phase.inputs[0])
+        phase.inputs[1].default_value = math.pi / d["bead_pitch"]
+        wave = nodes.new("ShaderNodeMath")
+        wave.operation = "SINE"
+        links.new(phase.outputs[0], wave.inputs[0])
+        size = nodes.new("ShaderNodeMath")
+        size.operation = "ABSOLUTE"
+        links.new(wave.outputs[0], size.inputs[0])
+        shape = nodes.new("ShaderNodeMath")
+        shape.operation = "POWER"
+        links.new(size.outputs[0], shape.inputs[0])
+        shape.inputs[1].default_value = 0.5
+        beads = nodes.new("ShaderNodeBump")
+        beads.inputs["Strength"].default_value = 1.0
+        beads.inputs["Distance"].default_value = 0.5
+        links.new(shape.outputs[0], beads.inputs["Height"])
+        links.new(strokes.outputs["Normal"], beads.inputs["Normal"])
+        last = beads
+    links.new(last.outputs["Normal"], shader.inputs["Normal"])
     return material
+
+
+def arc(cx, cz, r, start, end, steps):
+    """Points round a circle about (cx, cz), from `start` to `end` degrees."""
+    return [(cx + r * math.cos(math.radians(start + (end - start) * i / steps)), cz + r * math.sin(math.radians(start + (end - start) * i / steps))) for i in range(steps + 1)]
+
+
+def moulding(name, profile, beads, run, edge, inward, start, end, material, beaded):
+    """A length of moulding: `profile`, (across, up) points from its outer edge over its face to its inner edge and down,
+    run straight along `run` ("x" or "y") from `start` to `end`, its outer edge at `edge` across the run and its profile
+    going `inward` (+1 or -1) from there. Its back is closed and its ends capped, so they show where they stand free.
+    The profile's segments numbered in `beads` are its bead, cut in beads."""
+    outline = [(profile[0][0], 0.0), *profile, (profile[-1][0], 0.0)]
+    mesh = bpy.data.meshes.new(name)
+    built = bmesh.new()
+
+    def place(along, across, up):
+        across = edge + inward * across
+        return (across, along, up) if run == "y" else (along, across, up)
+
+    rings = [[built.verts.new(place(at, a, u)) for a, u in outline] for at in (start, end)]
+    n = len(outline)
+    for i in range(n):
+        j = (i + 1) % n
+        face = built.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
+        face.material_index = 1 if (i - 1) in beads else 0
+        face.smooth = True
+    for ring in rings:
+        built.faces.new(ring).smooth = False
+    bmesh.ops.recalc_face_normals(built, faces=built.faces[:])
+    built.to_mesh(mesh)
+    built.free()
+    mesh.set_sharp_from_angle(angle=math.radians(40))
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    mesh.materials.append(material)
+    mesh.materials.append(beaded)
+    return obj
 
 
 def glass_material():
@@ -173,6 +230,8 @@ def glass_material():
 
 upright = painted("joinery-upright", spec["paint"], spec["dirty"], "y")
 across = painted("joinery-across", spec["paint"], spec["dirty"], "x")
+upright_beads = painted("beads-upright", spec["paint"], spec["dirty"], "y", True)
+across_beads = painted("beads-across", spec["paint"], spec["dirty"], "x", True)
 caught = bpy.data.materials.new("caught")
 
 cw, depth, liner, stile, top_rail, bottom_rail = (d[k] for k in ("casing", "depth", "liner", "stile", "top_rail", "bottom_rail"))
@@ -202,11 +261,18 @@ caster("under-foot", -40, W + spill + 40, -foot, -L - 40, -lift - 1, -lift)
 box("reveal-left", x0 - 1, x0 + liner, -top + 1, -foot, -depth, 0.5, upright)
 box("reveal-right", x1 - liner, x1 + 1, -top + 1, -foot, -depth, 0.5, upright)
 box("reveal-head", x0 - 1, x1 + 1, -top + 1, -top - liner, -depth, 0.5, across)
-# The casing: its sides, and its head a little wider and thicker, butted over them, as farmhouse trim is.
-box("casing-left", ml, ml + cw, -mt - cw, -foot + 0.5, 0, 4.0, upright, 0.9)
-box("casing-right", W - mr - cw, W - mr, -mt - cw, -foot + 0.5, 0, 4.0, upright, 0.9)
-box("casing-head", ml - 2, W - mr + 2, -mt + 1, -mt - cw - 2, 0, 5.5, across, 1.0)
-box("casing-head-cap", ml - 3, W - mr + 3, -mt + 2, -mt - 1, 0, 7.0, across, 0.8)
+# The casing, moulded as the pin's is: down each side a bead along its outer edge, cut in beads, a quirk, its flat face,
+# and a band stepped up along the opening, its edge rounded over. Over the sides its head, butted, as farmhouse trim
+# is: a deeper board with a bead along its foot, and over that a cap with a rounded nose and a cove under it.
+side = [*arc(1.2, 2.3, 1.2, 180, 0, 10), (2.6, 2.1), (2.9, 2.75), (9.1, 2.8), *arc(9.6, 2.8, 0.5, 180, 90, 4),
+        (11.4, 3.3), *arc(11.4, 2.4, 0.9, 90, 0, 5), (12.6, 2.0), (13.0, 1.6)]
+head = [(0.0, 4.9), *arc(0.6, 4.9, 0.6, 180, 90, 4), (13.4, 5.5), (13.7, 5.1), *arc(14.9, 4.6, 1.1, 150, -10, 10),
+        (16.0, 4.0)]
+cap = [(0.0, 6.0), *arc(1.0, 6.0, 1.0, 180, 90, 6), (1.8, 7.0), *arc(3.0, 7.0, 1.2, 180, 270, 6), (3.0, 5.6)]
+moulding("casing-left", side, range(0, 10), "y", ml, 1, -foot - 1, -mt - cw, upright, upright_beads)
+moulding("casing-right", side, range(0, 10), "y", W - mr, -1, -foot - 1, -mt - cw, upright, upright_beads)
+moulding("casing-head", head, range(8, 18), "x", -mt + 1, -1, ml - 2, W - mr + 2, across, across_beads)
+moulding("casing-head-cap", cap, (), "x", -mt + 2, -1, ml - 3, W - mr + 3, across, across_beads)
 # The sash, set back in the opening: its stiles and rails, and round its glass a rounded bead, the glazing's moulding,
 # standing off the sash, so the sash meets the view in a profile and not a cut. Its glass, seen from a room by day,
 # shows the view and next to no reflection, so it is only a haze: the page lays the view under it. It runs into the
@@ -226,7 +292,7 @@ pane = box("glass", glass_x0 - 1, glass_x1 + 1, glass_y0 + 1, glass_y1 - 1, sash
 pane.visible_shadow = False
 pane.visible_diffuse = False
 pane.visible_glossy = False
-box("stool", ml - horn, W - mr + horn, -foot, -foot - stool, -depth, stool_out, across, 1.0)
+box("stool", ml - horn, W - mr + horn, -foot, -foot - stool, -depth, stool_out, across, 2.6).modifiers["ease"].segments = 8
 box("apron", ml, W - mr, -foot - stool, -L + mf, 0, 3.5, across, 0.8)
 
 # Daylight outside, in through the glass: a wide soft panel behind the window, unseen.
@@ -251,7 +317,8 @@ scene.cycles.samples = spec["samples"]
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 8
 scene.render.film_transparent = True
-scene.view_settings.view_transform = "Standard"
+# A camera's roll-off, not a screen's clip, so the paint's lights and shades fall away as a photograph's do.
+scene.view_settings.view_transform = "AgX"
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.image_settings.color_depth = "16"

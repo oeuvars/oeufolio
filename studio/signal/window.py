@@ -21,7 +21,7 @@ import subprocess
 import tempfile
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -33,14 +33,14 @@ DENSITY = 3
 # width, how deep the opening is, its lining, the sash's stiles and rails, the bead round its glass, the apron, the
 # stool's thickness, how far its horns run past the casing and how far it stands out into the room.
 DIMS = {"margin": {"left": 0, "right": 7, "top": 2, "foot": 0}, "casing": 13, "depth": 18, "liner": 3, "stile": 7,
-        "top_rail": 8, "bottom_rail": 12, "bead": 2.2, "apron": 12, "stool": 6, "horn": 3, "stool_out": 11}
+        "top_rail": 8, "bottom_rail": 12, "bead": 2.2, "bead_pitch": 2.5, "apron": 12, "stool": 6, "horn": 3, "stool_out": 11}
 # How far the camera stands from the wall: near enough that the head's soffit and the stool's top show.
 DISTANCE = 700
 # How far over the page past it the window lies, near enough on it that its shadow starts at its edge; and how far
 # past its right edge the picture runs, for that shadow to fade out in, over the page.
 LIFT, SPILL = 2, 32
-# The joinery's paint, a soft terracotta, and its dirt; the room's light, and the daylight through the glass.
-PAINT, DIRTY = "#d99a80", "#a8705c"
+# The joinery's paint, the pin's dusty blue (studio/signal/art/window-pin.md), and its dirt; the room's light, and the daylight through the glass.
+PAINT, DIRTY = "#86aabb", "#7896a5"
 # The haze the glass and the air past it lay over the view, and how much of it.
 HAZE, HAZE_AMOUNT = "#e4ecf2", 0.05
 ROOM, DAYLIGHT = 1.0, 2.0e6
@@ -59,6 +59,27 @@ def glass_box():
             "foot": m["foot"] + d["apron"] + d["stool"] + d["bottom_rail"]}
 
 
+# A photograph's grain, as a part of each pixel's light, and how soft its lens is, in rendered px.
+GRAIN, SOFT = 0.045, 0.6
+
+
+def photographed(image):
+    """The render as a photograph of it: a lens's softness over it and film's grain in it, as everything else on the
+    page is photographed or scanned, where a render left clean reads as one."""
+    rgba = np.asarray(image, dtype=np.float32) / 255
+    alpha = rgba[..., 3:]
+    lit = Image.fromarray((rgba[..., :3] * alpha * 255).astype(np.uint8))
+    held = Image.fromarray((alpha[..., 0] * 255).astype(np.uint8))
+    lit, held = (np.asarray(im.filter(ImageFilter.GaussianBlur(SOFT)), dtype=np.float32) / 255 for im in (lit, held))
+    held = held[..., None]
+    colour = np.where(held > 0, lit / np.maximum(held, 1e-4), 0)
+    rng = np.random.default_rng(7)
+    grain = Image.fromarray(((rng.standard_normal(colour.shape[:2]) * 0.25 + 0.5).clip(0, 1) * 255).astype(np.uint8))
+    grain = (np.asarray(grain.filter(ImageFilter.GaussianBlur(0.7)), dtype=np.float32) / 255 - 0.5) * 4
+    colour = (colour * (1 + GRAIN * grain[..., None])).clip(0, 1)
+    return Image.fromarray((np.concatenate([colour, held], axis=2) * 255).round().astype(np.uint8), "RGBA")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--samples", type=int, default=256)
@@ -71,7 +92,7 @@ def main():
         with open(os.path.join(work, "spec.json"), "w") as out:
             json.dump(spec, out)
         subprocess.run(["blender", "-b", "--factory-startup", "-P", os.path.join(HERE, "window_render.py"), "--", work], check=True, stdout=subprocess.DEVNULL)
-        image = Image.open(os.path.join(work, "window.png")).convert("RGBA")
+        image = photographed(Image.open(os.path.join(work, "window.png")).convert("RGBA"))
     target = args.proof or os.path.join(ROOT, "public", "objects")
     os.makedirs(target, exist_ok=True)
     if args.proof:
