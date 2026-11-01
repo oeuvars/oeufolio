@@ -105,7 +105,7 @@ const EDGECAST_SPAN = 40
 // wide, and the signal and its cats are the view outside it, laid under it in its glass's box. It is cut in three so it
 // stands in a spine of any height: its head, its foot, and between them its middle, which repeats every
 // WINDOW.period px. All of it is scaled to the spine's width.
-const WINDOW = { width: 153, head: 200, period: 400, foot: 200, glass: { left: 27, top: 28, right: 27, foot: 34 } }
+const WINDOW = { width: 153, head: 200, period: 400, foot: 200, glass: { left: 23, top: 26, right: 30, foot: 30 } }
 const windowPiece = (piece: 'head' | 'middle' | 'foot', scale: number): CSSProperties => ({
   position: 'absolute',
   left: 0,
@@ -878,7 +878,6 @@ export const SiteShell = ({ children }: SiteShellProps) => {
           className="strip"
           style={{ ...stripStyle(spineTone, 0, stack + 1, { left: 0, width: spine }), filter: 'none' }}
         >
-          <div aria-hidden className="torn" style={grained()} />
           {/* The view out of the window, in its glass's box: a traffic signal printed in four colours, a rose, a
               sunflower with an eye and a lily pad for its lamps (studio/signal). Its post runs on down past the foot of
               the window, so a short window cuts it there. */}
@@ -892,7 +891,7 @@ export const SiteShell = ({ children }: SiteShellProps) => {
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
             <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
           </Link>
-          {/* The window round the view, and the wall it is set in. */}
+          {/* The window round the view, lying on the page past it, its shadow cast on it. */}
           {(['head', 'middle', 'foot'] as const).map((piece) => (
             <div key={piece} aria-hidden style={windowPiece(piece, spine / WINDOW.width)} />
           ))}

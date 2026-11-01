@@ -13,7 +13,7 @@ const fallback: StackMetrics = {
   band: 30.4,
   protrude: 33.6,
   strip: clamp(128, 172.8, 208),
-  spine: clamp(104, 153, 160),
+  spine: clamp(104, 172.8, 192),
   contact: clamp(112, 129.6, 160),
   end: 51.2,
 }
@@ -34,8 +34,8 @@ const measure = (): StackMetrics => {
   const { innerWidth, innerHeight } = viewport()
   const mobile = innerWidth < 768
   // On a phone the spine stands down the window's left edge, as on a wide screen, as wide as lets its post fill the
-  // window's height with its cats whole beside it.
-  const spine = mobile ? 4 * rem : clamp(6.5 * rem, 0.17 * innerHeight, 10 * rem)
+  // window's height with its cats whole beside it. A wide screen has room for it wider than its height alone gives.
+  const spine = mobile ? 4 * rem : clamp(6.5 * rem, Math.max(0.17 * innerHeight, 0.12 * innerWidth), 12 * rem)
   // On a phone the stack is turned on its side (SiteShell), so it runs the window's height, and it is as deep as the
   // window is wide past the spine, under whose torn edge it runs a rem.
   const width = mobile ? innerHeight : innerWidth

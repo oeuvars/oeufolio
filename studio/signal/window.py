@@ -3,7 +3,7 @@
 # dependencies = ["numpy", "pillow>=11.3"]
 # ///
 """The window the spine is: the traffic signal and its cats are the view outside it, seen through a tall painted
-window set in the wall (window_render.py), its casing all round, its sash and glass, its stool and apron at the foot.
+window (window_render.py), its casing all round, its sash and glass, its stool and apron at the foot.
 
     uv run studio/signal/window.py [--samples 256] [--proof DIR]
 
@@ -28,17 +28,20 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 WIDTH, LENGTH, PERIOD = 153, 1600, 400
 HEAD, FOOT = 200, 200
 DENSITY = 3
-# The window's parts, in px: the wall left round the casing, the casing's width, how deep the opening is, its lining,
-# the sash's stiles and rails, the apron, the stool's thickness, how far its horns run past the casing and how far it
-# stands out into the room.
-DIMS = {"margin": 4, "casing": 13, "depth": 18, "liner": 3, "stile": 7, "top_rail": 8, "bottom_rail": 12,
-        "apron": 12, "stool": 6, "horn": 3, "stool_out": 11}
+# The window's parts, in px: how far in from the spine's edges the casing stands (the screen's edge cuts it on the
+# left, the top and the foot; on the right the page past the spine shows, with the window's shadow on it), the casing's
+# width, how deep the opening is, its lining, the sash's stiles and rails, the bead round its glass, the apron, the
+# stool's thickness, how far its horns run past the casing and how far it stands out into the room.
+DIMS = {"margin": {"left": 0, "right": 7, "top": 2, "foot": 0}, "casing": 13, "depth": 18, "liner": 3, "stile": 7,
+        "top_rail": 8, "bottom_rail": 12, "bead": 2.2, "apron": 12, "stool": 6, "horn": 3, "stool_out": 11}
 # How far the camera stands from the wall: near enough that the head's soffit and the stool's top show.
 DISTANCE = 700
-# The joinery's paint, a soft terracotta, and its dirt; the wall's plaster, a warm white; the room's light, and the
-# daylight through the glass.
-PAINT, DIRTY = "#d99a80", "#b98068"
-WALL, WALL_DIRTY = "#efe9de", "#ddd4c4"
+# How far over the page past it the window lies, as the stack's sheets lie over each other, for the shadow it casts.
+LIFT = 8
+# The joinery's paint, a soft terracotta, and its dirt; the room's light, and the daylight through the glass.
+PAINT, DIRTY = "#d99a80", "#a8705c"
+# The haze the glass and the air past it lay over the view, and how much of it.
+HAZE, HAZE_AMOUNT = "#e4ecf2", 0.05
 ROOM, DAYLIGHT = 1.0, 2.0e6
 
 
@@ -49,10 +52,10 @@ def linear(hex_colour):
 
 def glass_box():
     """Where the glass is, in px from the window's left, top, right and foot."""
-    d = DIMS
-    inner = d["margin"] + d["casing"]
-    side = inner + d["liner"] + d["stile"]
-    return {"left": side, "top": inner + d["liner"] + d["top_rail"], "right": side, "foot": d["margin"] + d["apron"] + d["stool"] + d["bottom_rail"]}
+    d, m = DIMS, DIMS["margin"]
+    side = d["casing"] + d["liner"] + d["stile"]
+    return {"left": m["left"] + side, "top": m["top"] + d["casing"] + d["liner"] + d["top_rail"], "right": m["right"] + side,
+            "foot": m["foot"] + d["apron"] + d["stool"] + d["bottom_rail"]}
 
 
 def main():
@@ -62,8 +65,8 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         spec = {"width": WIDTH, "length": LENGTH, "period": PERIOD, "dims": DIMS, "distance": DISTANCE, "density": DENSITY}
-        spec |= {"samples": args.samples, "paint": linear(PAINT), "dirty": linear(DIRTY), "wall": linear(WALL), "wall_dirty": linear(WALL_DIRTY)}
-        spec |= {"room": ROOM, "daylight": DAYLIGHT}
+        spec |= {"samples": args.samples, "paint": linear(PAINT), "dirty": linear(DIRTY)}
+        spec |= {"room": ROOM, "daylight": DAYLIGHT, "lift": LIFT, "haze": linear(HAZE), "haze_amount": HAZE_AMOUNT}
         with open(os.path.join(work, "spec.json"), "w") as out:
             json.dump(spec, out)
         subprocess.run(["blender", "-b", "--factory-startup", "-P", os.path.join(HERE, "window_render.py"), "--", work], check=True, stdout=subprocess.DEVNULL)
