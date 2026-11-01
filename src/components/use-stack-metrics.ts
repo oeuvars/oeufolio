@@ -18,16 +18,28 @@ const fallback: StackMetrics = {
   end: 51.2,
 }
 
+/** The size of the fixed layer the stack is laid in. An in-app browser on a phone can report a window shorter than
+ * that layer (innerHeight short of the toolbar it draws over the page), which would leave the layer's foot bare. */
+const viewport = () => {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none'
+  document.body.appendChild(probe)
+  const { width, height } = probe.getBoundingClientRect()
+  probe.remove()
+  return { innerWidth: Math.max(width, window.innerWidth), innerHeight: Math.max(height, window.innerHeight) }
+}
+
 const measure = (): StackMetrics => {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const mobile = window.innerWidth < 768
+  const { innerWidth, innerHeight } = viewport()
+  const mobile = innerWidth < 768
   // On a phone the spine stands down the window's left edge, as on a wide screen, as wide as lets its post fill the
   // window's height with its cats whole beside it.
-  const spine = mobile ? 4 * rem : clamp(6.5 * rem, 0.17 * window.innerHeight, 10 * rem)
+  const spine = mobile ? 4 * rem : clamp(6.5 * rem, 0.17 * innerHeight, 10 * rem)
   // On a phone the stack is turned on its side (SiteShell), so it runs the window's height, and it is as deep as the
   // window is wide past the spine, under whose torn edge it runs a rem.
-  const width = mobile ? window.innerHeight : window.innerWidth
-  const height = mobile ? window.innerWidth - spine + rem : window.innerHeight
+  const width = mobile ? innerHeight : innerWidth
+  const height = mobile ? innerWidth - spine + rem : innerHeight
 
   return {
     width,
@@ -54,9 +66,12 @@ export const useStackMetrics = () => {
     update()
     const frame = requestAnimationFrame(() => setReady(true))
     window.addEventListener('resize', update)
+    // A phone's toolbar coming and going resizes the visual viewport, which not every browser reports as a resize.
+    window.visualViewport?.addEventListener('resize', update)
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', update)
+      window.visualViewport?.removeEventListener('resize', update)
     }
   }, [])
 

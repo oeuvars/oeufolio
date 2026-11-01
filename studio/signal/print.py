@@ -76,21 +76,21 @@ GAP = 0.05  # between one cat and the next, as a share of the width
 PHONE_FOOT = 0.6
 # How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
 POLE_REPEAT = 200
-# A phone shows the print about half as wide as a wide screen does, and the whole of its height: its screen is ruled
-# this much coarser, so its dots are as large on the screen and it still reads as print, and its sky only goes as pale
-# down the whole post as a wide screen's goes down what it shows of it.
-PHONE_PITCH, PHONE_SKY = 2.0, 0.55
+# A phone shows the print about half as wide as a wide screen does: its screen is ruled this much coarser, so its dots
+# are as large on the screen and it still reads as print.
+PHONE_PITCH = 2.0
 SIZE = 0.88  # all of them, so they keep their size against the signal as it is framed
 SKY_TOP = np.array([0.13, 0.38, 0.75], dtype=np.float32)
 SKY_LOW = np.array([0.58, 0.78, 0.95], dtype=np.float32)
+# A phone shows the whole post, so its sky only lightens a little down it and keeps its colour to the foot.
+SKY_LOW_PHONE = np.array([0.2, 0.48, 0.86], dtype=np.float32)
 SHADE = np.array([-0.1, -0.02, 0.1], dtype=np.float32)  # how the sky turns a shadow, the darker the more
 
 
-def sky(h, w, depth=1.0):
-    """The sky down the picture, a colour per row: deepest at the top, palest where the tallest screen ends, or only
-    depth of the way there at the foot."""
-    t = np.clip(depth * np.arange(h, dtype=np.float32) / (9 * w), 0, 1)[:, None] ** 0.85
-    return SKY_TOP * (1 - t) + SKY_LOW * t
+def sky(h, w, low=SKY_LOW):
+    """The sky down the picture, a colour per row: deepest at the top, palest (low) where the tallest screen ends."""
+    t = np.clip(np.arange(h, dtype=np.float32) / (9 * w), 0, 1)[:, None] ** 0.85
+    return SKY_TOP * (1 - t) + low * t
 
 
 def cats(w):
@@ -214,7 +214,7 @@ def main():
 
     signal = Image.open(args.source).convert("RGBA")
     for name, spread in (("signal", False), ("signal-phone", True)):
-        air = sky(signal.height, signal.width, PHONE_SKY if spread else 1.0)
+        air = sky(signal.height, signal.width, SKY_LOW_PHONE if spread else SKY_LOW)
         printed(upright(signal) if spread else signal, air, spread, name, args.proof)
 
 
