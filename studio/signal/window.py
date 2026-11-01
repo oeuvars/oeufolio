@@ -11,7 +11,7 @@ The window is rendered LENGTH px tall for a spine WIDTH px wide and cut in three
 of any height: public/objects/spine-window-head.webp, its top HEAD px; spine-window-middle.webp, PERIOD px from its
 middle, whose paint's marks repeat every PERIOD px, for the page to repeat down the spine between the two; and
 spine-window-foot.webp, its last FOOT px. Its glass is clear: the page lays the view under the window, in the glass's
-box, GLASS (from the left, top, right and foot, in px of the window as rendered).
+box, which it prints (from the left, top, right and foot, in px of the window as rendered), for the page's WINDOW.glass.
 """
 
 import argparse
@@ -51,14 +51,28 @@ def linear(hex_colour):
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
 
 
-def glass_box():
-    """Where the glass is, in px from the window's left, top, right and foot."""
-    d, m = DIMS, DIMS["margin"]
-    side = d["casing"] + d["liner"] + d["stile"]
-    return {"left": m["left"] + side, "top": m["top"] + d["casing"] + d["liner"] + d["top_rail"], "right": m["right"] + side,
-            "foot": m["foot"] + d["apron"] + d["stool"] + d["bottom_rail"]}
+def glass_box(image):
+    """Where the glass shows, in px from the window's left, top, right and foot, as the window is rendered: seen from
+    the window's middle, the sash at its head and foot stands back in the opening and so shows further in than it is
+    built, and the page has to lay the view where it shows, or the sash hides the view's top. The box reaches BLEED px
+    in under the sash all round, so no gap opens at its edge."""
+    clear = np.asarray(image)[..., 3] < 40
+    across, down = round(WIDTH / 2 * DENSITY), clear.shape[0] // 2
+    row, column = clear[down], clear[:, across]
+
+    def run(line, at, step):
+        while line[at + step]:
+            at += step
+        return at
+
+    left, right = run(row, across, -1), run(row, across, 1) + 1
+    top, foot = run(column, down, -1), run(column, down, 1) + 1
+    return {"left": round(left / DENSITY - BLEED, 1), "top": round(top / DENSITY - BLEED, 1),
+            "right": round(WIDTH - right / DENSITY - BLEED, 1), "foot": round(LENGTH - foot / DENSITY - BLEED, 1)}
 
 
+# How far in under the sash the page lays the view, in px.
+BLEED = 1
 # A photograph's grain, as a part of each pixel's light, and how soft its lens is, in rendered px.
 GRAIN, SOFT = 0.045, 0.6
 
@@ -100,7 +114,7 @@ def main():
     mid = (LENGTH - PERIOD) // 2
     for name, (top, bottom) in (("head", (0, HEAD)), ("middle", (mid, mid + PERIOD)), ("foot", (LENGTH - FOOT, LENGTH))):
         image.crop((0, top * DENSITY, (WIDTH + SPILL) * DENSITY, bottom * DENSITY)).save(os.path.join(target, f"spine-window-{name}.webp"), lossless=True, quality=100, method=6)
-    print("window", image.size, "glass", json.dumps(glass_box()))
+    print("window", image.size, "glass", json.dumps(glass_box(image)))
 
 
 if __name__ == "__main__":

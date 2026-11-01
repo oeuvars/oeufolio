@@ -106,7 +106,7 @@ const EDGECAST_SPAN = 40
 // right edge, over the page there, for the shadow it casts on it. It is cut in three so it stands in a spine of any
 // height: its head, its foot, and between them its middle, which repeats every WINDOW.period px. All of it is scaled to
 // the spine's width.
-const WINDOW = { width: 153, spill: 32, head: 200, period: 400, foot: 200, glass: { left: 23, top: 26, right: 30, foot: 30 } }
+const WINDOW = { width: 153, spill: 32, head: 200, period: 400, foot: 200, glass: { left: 23.7, top: 43.3, right: 30.3, foot: 47.3 } }
 const windowPiece = (piece: 'head' | 'middle' | 'foot', scale: number): CSSProperties => ({
   position: 'absolute',
   left: 0,
