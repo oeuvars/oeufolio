@@ -101,17 +101,20 @@ const CLOTH_TAB_HANDOVER = 20
 // Where a strip's rendered edge lies, from its edge, and how wide it runs (studio/edgecast FRAME).
 const EDGECAST_FROM = -6
 const EDGECAST_SPAN = 40
-// The spine is a window: the signal and its cats are the view outside it, and down its right edge stands the window's
-// frame, rendered (studio/signal/window.py), a WINDOW.across px wide picture whose glass meets the frame WINDOW.glass px
-// in from its left and whose frame meets the page at its WINDOW.wall px. It repeats down the spine every WINDOW.length
-// px. A phone's narrow spine has it at WINDOW.phone its size.
-const WINDOW = { across: 51, glass: 1, wall: 27, length: 1600, phone: 0.6 }
-const windowFrame = (scale: number): CSSProperties => ({
-  left: `calc(100% - ${WINDOW.wall * scale}px)`,
-  width: WINDOW.across * scale,
-  backgroundImage: 'url(/objects/spine-window.webp)',
-  backgroundSize: `${WINDOW.across * scale}px ${WINDOW.length * scale}px`,
-  backgroundRepeat: 'repeat-y',
+// The spine is a window (studio/signal/window.py): a tall painted window set in the wall, rendered WINDOW.width px
+// wide, and the signal and its cats are the view outside it, laid under it in its glass's box. It is cut in three so it
+// stands in a spine of any height: its head, its foot, and between them its middle, which repeats every
+// WINDOW.period px. All of it is scaled to the spine's width.
+const WINDOW = { width: 153, head: 200, period: 400, foot: 200, glass: { left: 27, top: 28, right: 27, foot: 34 } }
+const windowPiece = (piece: 'head' | 'middle' | 'foot', scale: number): CSSProperties => ({
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  ...(piece === 'head' ? { top: 0, height: WINDOW.head * scale } : piece === 'foot' ? { bottom: 0, height: WINDOW.foot * scale } : { top: WINDOW.head * scale, bottom: WINDOW.foot * scale }),
+  backgroundImage: `url(/objects/spine-window-${piece}.webp)`,
+  backgroundSize: `100% ${(piece === 'middle' ? WINDOW.period : piece === 'head' ? WINDOW.head : WINDOW.foot) * scale}px`,
+  backgroundRepeat: piece === 'middle' ? 'repeat-y' : 'no-repeat',
+  pointerEvents: 'none',
 })
 // A handmade sheet's deckle mask runs round its tab too (studio/paper/edge.py): it begins DECKLE_IN px in from the
 // strip's edge and runs out 9 px past the tab, this wide for each layout (edge_width).
@@ -876,16 +879,23 @@ export const SiteShell = ({ children }: SiteShellProps) => {
           style={{ ...stripStyle(spineTone, 0, stack + 1, { left: 0, width: spine }), filter: 'none' }}
         >
           <div aria-hidden className="torn" style={grained()} />
-          {/* The view out of the window: a traffic signal printed in four colours, a rose, a sunflower with an eye and a
-              lily pad for its lamps (studio/signal). Its post runs on down past the foot of the window, so a short window
-              cuts it there. */}
-          <Link to="/" aria-label={profile.handle} className="torn">
+          {/* The view out of the window, in its glass's box: a traffic signal printed in four colours, a rose, a
+              sunflower with an eye and a lily pad for its lamps (studio/signal). Its post runs on down past the foot of
+              the window, so a short window cuts it there. */}
+          <Link
+            to="/"
+            aria-label={profile.handle}
+            className="absolute overflow-hidden"
+            style={{ left: WINDOW.glass.left * (spine / WINDOW.width), right: WINDOW.glass.right * (spine / WINDOW.width), top: WINDOW.glass.top * (spine / WINDOW.width), bottom: WINDOW.glass.foot * (spine / WINDOW.width) }}
+          >
             {/* A phone shows the whole post down its spine, so its print spreads the cats evenly down it, and it is cut
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
             <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
           </Link>
-          {/* The window's frame down its right edge, where it meets the folders, and the shadow it leaves on them. */}
-          <div aria-hidden className="pointer-events-none absolute inset-y-0" style={windowFrame(mobile ? WINDOW.phone : 1)} />
+          {/* The window round the view, and the wall it is set in. */}
+          {(['head', 'middle', 'foot'] as const).map((piece) => (
+            <div key={piece} aria-hidden style={windowPiece(piece, spine / WINDOW.width)} />
+          ))}
         </aside>
         {/* On a phone the stack, turned on its side: its start at the window's foot, its depth across the window past
             the spine, under whose torn edge it runs. */}

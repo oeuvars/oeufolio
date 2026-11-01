@@ -1,13 +1,16 @@
-"""Renders the window frame down the spine's right edge, for window.py, which runs it:
+"""Renders the window the spine is, for window.py, which runs it:
 
     blender -b --factory-startup -P studio/signal/window_render.py -- WORK
 
-WORK holds spec.json, which window.py writes. The frame is a painted wooden window's right side, seen straight on: the
-glazing bead against the glass, the sash stile, a reveal, and the casing standing proud of the wall, each a profile
-swept down the window, in CSS px (one Blender unit to the px). It stands under the copy stand's light (studio/desk's
-stage, as every rendered thing on the site is lit), on a shadow catcher past it, which is the page the frame stands
-over, so the render is the frame and the shadow it leaves there, over nothing. Its paint's brush marks and wear are
-noise wrapped round the length it repeats over, so the picture repeats down the spine without a seam.
+WORK holds spec.json, which window.py writes. A tall painted window set in a plastered wall, seen from the room: the
+casing round it standing proud of the wall, the opening lined back to a sash, its glass, and at its foot the stool
+standing out over an apron, all in CSS px (one Blender unit to the px) for a spine `width` wide and `length` tall. The
+camera stands square to the window at `distance`, a little perspective, so the head's soffit and the stool's top show
+as they do in a photograph of a window. The room's light is the copy stand's (studio/desk's stage), and daylight
+comes in through the glass from outside and falls on the stool and the reveals.
+
+The glass is left out: the window is transparent there, and the page lays the view under it. The paint's marks repeat every `period` px down, so the window's middle can be repeated
+without a seam.
 """
 
 import json
@@ -16,7 +19,6 @@ import os
 import sys
 
 import bpy
-import numpy as np
 from mathutils import Quaternion
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "desk"))
@@ -28,116 +30,124 @@ for obj in list(bpy.data.objects):
 work = sys.argv[sys.argv.index("--") + 1]
 spec = json.load(open(os.path.join(work, "spec.json")))
 scene = bpy.context.scene
-LENGTH = spec["length"]
+W, L, P = spec["width"], spec["length"], spec["period"]
+d = spec["dims"]
 
 
-def mesh(name, verts, faces):
-    shape = bpy.data.meshes.new(name)
-    shape.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
-    shape.update()
-    obj = bpy.data.objects.new(name, shape)
-    scene.collection.objects.link(obj)
+def box(name, x0, x1, y0, y1, z0, z1, material, bevel=0.6):
+    """A box between the given x, y (down the window, negative) and z (toward the room), its arrises eased."""
+    bpy.ops.mesh.primitive_cube_add()
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.location = ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+    obj.scale = (abs(x1 - x0) / 2, abs(y1 - y0) / 2, abs(z1 - z0) / 2)
+    bpy.ops.object.transform_apply(scale=True)
+    if bevel:
+        mod = obj.modifiers.new("ease", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+        mod.harden_normals = True
+    bpy.ops.object.shade_smooth()
+    obj.data.materials.append(material)
     return obj
-
-
-def swept(name, profile, smooth=True):
-    """A profile, (x, z) points across the frame from the glass outward, swept down the window from y 0 to -LENGTH,
-    with margin rows above and below so its ends never show."""
-    ys = (spec["margin"], -LENGTH - spec["margin"])
-    verts = [(x, y, z) for y in ys for x, z in profile]
-    n = len(profile)
-    # Wound so each face's normal points out of the frame, toward the camera.
-    faces = [(n + i, n + i + 1, i + 1, i) for i in range(n - 1)]
-    obj = mesh(name, verts, faces)
-    for poly in obj.data.polygons:
-        poly.use_smooth = smooth
-    return obj
-
-
-def arc(cx, cz, r, a0, a1, steps=8):
-    return [(cx + r * math.cos(a), cz + r * math.sin(a)) for a in np.linspace(math.radians(a0), math.radians(a1), steps)]
-
-
-# The profile, glass to wall: the bead's round, the stile's face with eased arrises, the reveal, the casing's bead and
-# its flat, and its outer edge rounding down to the wall.
-# Mostly flat faces, as painted joinery is, their arrises only eased.
-bead = [(-1.0, 0.0), (0.0, 0.0)] + arc(1.0, 1.2, 1.0, 180, 90, 4) + [(2.2, 2.2)] + arc(2.2, 1.6, 0.6, 90, 0, 3) + [(2.8, 1.2)]
-stile = [(3.0, 1.2)] + arc(3.5, 3.4, 0.5, 180, 90, 3) + [(9.5, 3.9)] + arc(9.5, 3.4, 0.5, 90, 0, 3) + [(10.0, 1.0)]
-reveal = [(10.4, 1.0), (11.6, 1.0)]
-casing = [(11.8, 1.0)] + arc(12.4, 5.2, 0.6, 180, 90, 3) + [(23.6, 5.8)] + arc(23.6, 5.0, 0.8, 90, 0, 4) + [(24.4, 0.6), (24.8, 0.0), (26.0, 0.0)]
-frame = swept("frame", bead + stile + reveal + casing)
 
 
 def periodic(nodes, links, scale_x, scale_y):
-    """Object coordinates with y wrapped round a circle as long as the window repeats over, so noise fed with them
-    repeats down it exactly; x and z as they are, scaled."""
+    """Object coordinates with y wrapped round a circle P long, so noise fed with them repeats down every P px."""
     coord = nodes.new("ShaderNodeTexCoord")
     split = nodes.new("ShaderNodeSeparateXYZ")
     links.new(coord.outputs["Object"], split.inputs["Vector"])
-    angle = nodes.new("ShaderNodeMath")
-    angle.operation = "MULTIPLY"
-    angle.inputs[1].default_value = 2 * math.pi / LENGTH
-    links.new(split.outputs["Y"], angle.inputs[0])
-    radius = LENGTH / (2 * math.pi) * scale_y
-    cos, sin = nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath")
-    cos.operation, sin.operation = "COSINE", "SINE"
-    links.new(angle.outputs[0], cos.inputs[0])
-    links.new(angle.outputs[0], sin.inputs[0])
-    cr, sr, xs = nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath")
-    for node, source, k in ((cr, cos, radius), (sr, sin, radius), (xs, split, scale_x)):
-        node.operation = "MULTIPLY"
-        node.inputs[1].default_value = k
-        links.new(source.outputs[0] if source is not split else split.outputs["X"], node.inputs[0])
+
+    def math_node(op, a, b=None):
+        node = nodes.new("ShaderNodeMath")
+        node.operation = op
+        links.new(a, node.inputs[0])
+        if b is not None:
+            node.inputs[1].default_value = b
+        return node.outputs[0]
+
+    angle = math_node("MULTIPLY", split.outputs["Y"], 2 * math.pi / P)
+    radius = P / (2 * math.pi) * scale_y
     joined = nodes.new("ShaderNodeCombineXYZ")
-    links.new(xs.outputs[0], joined.inputs["X"])
-    links.new(cr.outputs[0], joined.inputs["Y"])
-    links.new(sr.outputs[0], joined.inputs["Z"])
+    links.new(math_node("MULTIPLY", split.outputs["X"], scale_x), joined.inputs["X"])
+    links.new(math_node("MULTIPLY", math_node("COSINE", angle), radius), joined.inputs["Y"])
+    links.new(math_node("MULTIPLY", math_node("SINE", angle), radius), joined.inputs["Z"])
     return joined.outputs["Vector"]
 
 
-def paint():
-    """Old satin paint on wood, a warm white: faint brush marks down the length, and a little dirt in patches. A
-    gloss would mirror the room's one bright box down every round face under the straight-on camera, like chrome."""
-    material = bpy.data.materials.new("paint")
-    material.use_nodes = True
+def painted(name, colour, dirty, roughness, marks, grain_scale):
+    """Paint: its colour with a little dirt in patches, brush marks (or the plaster's tooth) in its bump."""
+    material = bpy.data.materials.new(name)
     nodes, links = material.node_tree.nodes, material.node_tree.links
     shader = nodes["Principled BSDF"]
-    shader.inputs["Roughness"].default_value = 0.7
-    # Brush marks: noise stretched down the length.
-    strokes = nodes.new("ShaderNodeTexNoise")
-    strokes.inputs["Scale"].default_value = 1.0
-    strokes.inputs["Detail"].default_value = 6
-    links.new(periodic(nodes, links, 1.6, 0.05), strokes.inputs["Vector"])
-    # Blotches of wear and dirt, larger and round.
-    wear = nodes.new("ShaderNodeTexNoise")
-    wear.inputs["Scale"].default_value = 0.06
-    wear.inputs["Detail"].default_value = 4
-    links.new(periodic(nodes, links, 1.0, 1.0), wear.inputs["Vector"])
+    patches = nodes.new("ShaderNodeTexNoise")
+    patches.inputs["Scale"].default_value = 0.05
+    patches.inputs["Detail"].default_value = 4
+    links.new(periodic(nodes, links, 1.0, 1.0), patches.inputs["Vector"])
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.5
-    ramp.color_ramp.elements[0].color = (*spec["paint"], 1)
+    ramp.color_ramp.elements[0].color = (*colour, 1)
     ramp.color_ramp.elements[1].position = 0.95
-    ramp.color_ramp.elements[1].color = (*spec["dirty"], 1)
-    links.new(wear.outputs["Fac"], ramp.inputs["Fac"])
+    ramp.color_ramp.elements[1].color = (*dirty, 1)
+    links.new(patches.outputs["Fac"], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], shader.inputs["Base Color"])
+    shader.inputs["Roughness"].default_value = roughness
+    tooth = nodes.new("ShaderNodeTexNoise")
+    tooth.inputs["Scale"].default_value = 1.0
+    tooth.inputs["Detail"].default_value = 8
+    links.new(periodic(nodes, links, grain_scale[0], grain_scale[1]), tooth.inputs["Vector"])
     bump = nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.08
-    bump.inputs["Distance"].default_value = 0.4
-    links.new(strokes.outputs["Fac"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = marks
+    bump.inputs["Distance"].default_value = 0.3
+    links.new(tooth.outputs["Fac"], bump.inputs["Height"])
     links.new(bump.outputs["Normal"], shader.inputs["Normal"])
-    rough = nodes.new("ShaderNodeMapRange")
-    rough.inputs["To Min"].default_value = 0.62
-    rough.inputs["To Max"].default_value = 0.85
-    links.new(wear.outputs["Fac"], rough.inputs["Value"])
-    links.new(rough.outputs["Result"], shader.inputs["Roughness"])
     return material
 
 
-frame.data.materials.append(paint())
+wood = painted("joinery", spec["paint"], spec["dirty"], 0.5, 0.06, (1.5, 0.04))
+wall_paint = painted("wall", spec["wall"], spec["wall_dirty"], 0.85, 0.25, (0.6, 0.6))
 
-# The page past the frame, which only catches its shadow.
-wall = mesh("wall", [(12.0, 4000, 0), (4000, 4000, 0), (4000, -4000, 0), (12.0, -4000, 0)], [(0, 1, 2, 3)])
-wall.is_shadow_catcher = True
+m, cw, depth, liner, stile, top_rail, bottom_rail = (d[k] for k in ("margin", "casing", "depth", "liner", "stile", "top_rail", "bottom_rail"))
+apron, stool, horn, stool_out = d["apron"], d["stool"], d["horn"], d["stool_out"]
+inner = m + cw  # where the opening begins, from each side and from the top
+foot = L - m - apron - stool  # the stool's top, down from the window's top
+sash_z = -depth + 4
+
+# The wall round the opening, plastered.
+box("wall-left", -2, inner, 2, -L - 2, -1, 0, wall_paint, 0)
+box("wall-right", W - inner, W + 2, 2, -L - 2, -1, 0, wall_paint, 0)
+box("wall-top", -2, W + 2, 2, -inner, -1, 0, wall_paint, 0)
+box("wall-foot", -2, W + 2, -foot, -L - 2, -1, 0, wall_paint, 0)
+# The opening's lining, back from the wall to the sash: its two sides and its head.
+box("reveal-left", inner - 1, inner + liner, -inner + 1, -foot, -depth, 0.5, wood)
+box("reveal-right", W - inner - liner, W - inner + 1, -inner + 1, -foot, -depth, 0.5, wood)
+box("reveal-head", inner - 1, W - inner + 1, -inner + 1, -inner - liner, -depth, 0.5, wood)
+# The casing: its sides, and its head a little wider and thicker, butted over them, as farmhouse trim is.
+box("casing-left", m, m + cw, -m - cw, -foot + 0.5, 0, 4.0, wood, 0.9)
+box("casing-right", W - m - cw, W - m, -m - cw, -foot + 0.5, 0, 4.0, wood, 0.9)
+box("casing-head", m - 2, W - m + 2, -m + 1, -m - cw - 2, 0, 5.5, wood, 1.0)
+box("casing-head-cap", m - 3, W - m + 3, -m + 2, -m - 1, 0, 7.0, wood, 0.8)
+# The sash, set back in the opening: its stiles and rails. Its glass, seen from a room by day, shows the view and next to
+# no reflection, so it is left out: the page lays the view in its place.
+glass_x0, glass_x1 = inner + liner + stile, W - inner - liner - stile
+glass_y0, glass_y1 = -inner - liner - top_rail, -foot + bottom_rail
+box("stile-left", inner + liner, glass_x0, -inner - liner, -foot, sash_z - 3, sash_z, wood)
+box("stile-right", glass_x1, W - inner - liner, -inner - liner, -foot, sash_z - 3, sash_z, wood)
+box("rail-top", glass_x0 - 0.5, glass_x1 + 0.5, -inner - liner, glass_y0, sash_z - 3, sash_z - 0.4, wood)
+box("rail-bottom", glass_x0 - 0.5, glass_x1 + 0.5, glass_y1, -foot, sash_z - 3, sash_z - 0.4, wood)
+# The stool, the board the window stands on, out past the casing with horns either side, and the apron under it.
+box("stool", m - horn, W - m + horn, -foot, -foot - stool, -depth, stool_out, wood, 1.0)
+box("apron", m, W - m, -foot - stool, -L + m, 0, 3.5, wood, 0.8)
+
+# Daylight outside, in through the glass: a wide soft panel behind the window, unseen.
+bpy.ops.object.light_add(type="AREA", location=(W / 2, -L * 0.35, -400))
+day = bpy.context.active_object
+day.data.shape = "RECTANGLE"
+day.data.size, day.data.size_y = W * 6, L * 1.4
+day.data.energy = spec["daylight"]
+day.data.color = (1.0, 0.97, 0.92)
+day.rotation_euler = (math.radians(-12), 0, 0)
+day.visible_camera = False
 
 prefs = bpy.context.preferences.addons["cycles"].preferences
 prefs.compute_device_type = "METAL"
@@ -148,6 +158,7 @@ scene.render.engine = "CYCLES"
 scene.cycles.device = "GPU"
 scene.cycles.samples = spec["samples"]
 scene.cycles.use_denoising = True
+scene.cycles.max_bounces = 8
 scene.render.film_transparent = True
 scene.view_settings.view_transform = "Standard"
 scene.render.image_settings.file_format = "PNG"
@@ -158,7 +169,6 @@ scene.render.resolution_percentage = 100
 # The copy stand's room, as every rendered thing on the site has it.
 world = bpy.data.worlds.new("room")
 scene.world = world
-world.use_nodes = True
 nodes, links = world.node_tree.nodes, world.node_tree.links
 coord = nodes.new("ShaderNodeTexCoord")
 turn = nodes.new("ShaderNodeMapping")
@@ -169,18 +179,19 @@ room.image = bpy.data.images.load(os.path.join(stage.ASSETS, stage.ROOM))
 links.new(coord.outputs["Generated"], turn.inputs["Vector"])
 links.new(turn.outputs["Vector"], room.inputs["Vector"])
 links.new(room.outputs["Color"], nodes["Background"].inputs["Color"])
-nodes["Background"].inputs["Strength"].default_value = spec["light"]
+nodes["Background"].inputs["Strength"].default_value = spec["room"]
 
-x0, x1 = spec["frame"]
-camera_data = bpy.data.cameras.new("front")
-camera_data.type = "ORTHO"
-camera_data.clip_end = 1000
-camera_data.ortho_scale = max(x1 - x0, LENGTH)
-camera = bpy.data.objects.new("front", camera_data)
-camera.location = ((x0 + x1) / 2, -LENGTH / 2, 300)
+# Square to the window, its picture plane the wall's face, exactly W across and L down.
+distance = spec["distance"]
+camera_data = bpy.data.cameras.new("room")
+camera_data.sensor_fit = "HORIZONTAL"
+camera_data.angle = 2 * math.atan(W / 2 / distance)
+camera_data.clip_end = 5000
+camera = bpy.data.objects.new("room", camera_data)
+camera.location = (W / 2, -L / 2, distance)
 scene.collection.objects.link(camera)
 scene.camera = camera
-scene.render.resolution_x = round((x1 - x0) * spec["density"])
-scene.render.resolution_y = round(LENGTH * spec["density"])
+scene.render.resolution_x = round(W * spec["density"])
+scene.render.resolution_y = round(L * spec["density"])
 scene.render.filepath = os.path.join(work, "window.png")
 bpy.ops.render.render(write_still=True)

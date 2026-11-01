@@ -76,6 +76,10 @@ GAP = 0.05  # between one cat and the next, as a share of the width
 PHONE_FOOT = 0.6
 # How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
 POLE_REPEAT = 200
+# A phone sees the signal through the spine's window, whose glass is about twenty times as tall as it is wide: its
+# print is as tall as that, times its width, so the whole of the signal's width shows in the glass and the post runs
+# on down, the cats spread down all of it.
+PHONE_TALL = 20
 # A phone shows the print about half as wide as a wide screen does: its screen is ruled this much coarser, so its dots
 # are as large on the screen and it still reads as print.
 PHONE_PITCH = 2.0
@@ -121,9 +125,10 @@ def post(signal, whole=True):
     return rows, left, right
 
 
-def upright(signal):
-    """The signal with its post stood straight: each row below the head slid back by as far as the post has leaned
-    there, so on a phone, which shows the whole post, it runs down the spine and not off its edge at the foot."""
+def upright(signal, tall):
+    """The signal with its post stood straight, tall px tall: each row below the head slid back by as far as the post
+    has leaned there, so on a phone, which shows the whole post, it runs down the spine and not off its edge at the
+    foot."""
     rows, _, right = post(signal, whole=False)
     shift = np.round(right[0] * (rows[0] - np.arange(signal.height))).astype(int)
     shift[: rows[0]] = 0
@@ -140,7 +145,8 @@ def upright(signal):
     whole = [y for y in rows if alpha[y, 0] == 0]
     last = whole[-1]
     stretch = out[last - POLE_REPEAT : last]
-    for y in range(last, signal.height):
+    out = np.concatenate([out[:last], np.zeros((tall - last,) + out.shape[1:], out.dtype)])
+    for y in range(last, tall):
         out[y] = stretch[(y - last) % POLE_REPEAT]
     return Image.fromarray(out, "RGBA")
 
@@ -214,8 +220,9 @@ def main():
 
     signal = Image.open(args.source).convert("RGBA")
     for name, spread in (("signal", False), ("signal-phone", True)):
-        air = sky(signal.height, signal.width, SKY_LOW_PHONE if spread else SKY_LOW)
-        printed(upright(signal) if spread else signal, air, spread, name, args.proof)
+        view = upright(signal, round(signal.width * PHONE_TALL)) if spread else signal
+        air = sky(view.height, view.width, SKY_LOW_PHONE if spread else SKY_LOW)
+        printed(view, air, spread, name, args.proof)
 
 
 def printed(signal, air, spread, name, proof):

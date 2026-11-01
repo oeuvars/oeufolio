@@ -2,15 +2,16 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "pillow>=11.3"]
 # ///
-"""The window the spine is: the traffic signal and its cats are the view outside it, and down the spine's right edge,
-where it meets the folders, stands the window's frame, rendered (window_render.py), with the shadow it leaves on the
-page beside it.
+"""The window the spine is: the traffic signal and its cats are the view outside it, seen through a tall painted
+window set in the wall (window_render.py), its casing all round, its sash and glass, its stool and apron at the foot.
 
     uv run studio/signal/window.py [--samples 256] [--proof DIR]
 
-Writes public/objects/spine-window.webp: the frame and its shadow over nothing, FRAME across in CSS px from where
-the glass meets the bead, at DENSITY, LENGTH px long, repeating down the spine without a seam. SiteShell lays it from
-the spine's edge less the frame's width.
+The window is rendered LENGTH px tall for a spine WIDTH px wide and cut in three, so the page can stand it in a spine
+of any height: public/objects/spine-window-head.webp, its top HEAD px; spine-window-middle.webp, PERIOD px from its
+middle, whose paint's marks repeat every PERIOD px, for the page to repeat down the spine between the two; and
+spine-window-foot.webp, its last FOOT px. Its glass is clear: the page lays the view under the window, in the glass's
+box, GLASS (from the left, top, right and foot, in px of the window as rendered).
 """
 
 import argparse
@@ -24,21 +25,34 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-# Across, in CSS px from the glass: the frame is 26 px wide to the wall, and its shadow runs on past it.
-FRAME = (-1.0, 50.0)
-# Where the frame meets the wall: the spine's edge, in the same px.
-WALL = 26.0
-DENSITY = 4
-LENGTH = 1600
-# Old satin paint, a warm white, and where it is worn and dirty; how bright the room is.
-PAINT = "#ece5d6"
-DIRTY = "#d4cab6"
-LIGHT = 1.0
+WIDTH, LENGTH, PERIOD = 153, 1600, 400
+HEAD, FOOT = 200, 200
+DENSITY = 3
+# The window's parts, in px: the wall left round the casing, the casing's width, how deep the opening is, its lining,
+# the sash's stiles and rails, the apron, the stool's thickness, how far its horns run past the casing and how far it
+# stands out into the room.
+DIMS = {"margin": 4, "casing": 13, "depth": 18, "liner": 3, "stile": 7, "top_rail": 8, "bottom_rail": 12,
+        "apron": 12, "stool": 6, "horn": 3, "stool_out": 11}
+# How far the camera stands from the wall: near enough that the head's soffit and the stool's top show.
+DISTANCE = 700
+# The joinery's paint, a soft terracotta, and its dirt; the wall's plaster, a warm white; the room's light, and the
+# daylight through the glass.
+PAINT, DIRTY = "#d99a80", "#b98068"
+WALL, WALL_DIRTY = "#efe9de", "#ddd4c4"
+ROOM, DAYLIGHT = 1.0, 2.0e6
 
 
 def linear(hex_colour):
     channels = [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+
+
+def glass_box():
+    """Where the glass is, in px from the window's left, top, right and foot."""
+    d = DIMS
+    inner = d["margin"] + d["casing"]
+    side = inner + d["liner"] + d["stile"]
+    return {"left": side, "top": inner + d["liner"] + d["top_rail"], "right": side, "foot": d["margin"] + d["apron"] + d["stool"] + d["bottom_rail"]}
 
 
 def main():
@@ -47,18 +61,21 @@ def main():
     parser.add_argument("--proof")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
-        spec = {"length": LENGTH, "margin": 40, "frame": FRAME, "density": DENSITY, "samples": args.samples}
-        spec |= {"paint": linear(PAINT), "dirty": linear(DIRTY), "light": LIGHT}
+        spec = {"width": WIDTH, "length": LENGTH, "period": PERIOD, "dims": DIMS, "distance": DISTANCE, "density": DENSITY}
+        spec |= {"samples": args.samples, "paint": linear(PAINT), "dirty": linear(DIRTY), "wall": linear(WALL), "wall_dirty": linear(WALL_DIRTY)}
+        spec |= {"room": ROOM, "daylight": DAYLIGHT}
         with open(os.path.join(work, "spec.json"), "w") as out:
             json.dump(spec, out)
         subprocess.run(["blender", "-b", "--factory-startup", "-P", os.path.join(HERE, "window_render.py"), "--", work], check=True, stdout=subprocess.DEVNULL)
-        image = Image.open(os.path.join(work, "window.png"))
-        rgba = np.asarray(image).astype(np.float32) / (65535 if image.mode.startswith("I") or np.asarray(image).dtype == np.uint16 else 255)
-    out = Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+        image = Image.open(os.path.join(work, "window.png")).convert("RGBA")
     target = args.proof or os.path.join(ROOT, "public", "objects")
     os.makedirs(target, exist_ok=True)
-    out.save(os.path.join(target, "spine-window.webp"), lossless=True, quality=100, method=6)
-    print("window", out.size)
+    if args.proof:
+        image.save(os.path.join(target, "spine-window.png"))
+    mid = (LENGTH - PERIOD) // 2
+    for name, (top, bottom) in (("head", (0, HEAD)), ("middle", (mid, mid + PERIOD)), ("foot", (LENGTH - FOOT, LENGTH))):
+        image.crop((0, top * DENSITY, WIDTH * DENSITY, bottom * DENSITY)).save(os.path.join(target, f"spine-window-{name}.webp"), lossless=True, quality=100, method=6)
+    print("window", image.size, "glass", json.dumps(glass_box()))
 
 
 if __name__ == "__main__":
