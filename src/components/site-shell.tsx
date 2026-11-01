@@ -101,20 +101,20 @@ const CLOTH_TAB_HANDOVER = 20
 // Where a strip's rendered edge lies, from its edge, and how wide it runs (studio/edgecast FRAME).
 const EDGECAST_FROM = -6
 const EDGECAST_SPAN = 40
-// The spine is a sheet of paper (studio/signal/sheet.py), folded and crushed and smoothed out again on the linen, the
-// signal printed on it (studio/signal/print.py). The sheet is rendered SHEET.width px wide, its edge SHEET.edge px from
-// its left, and its picture runs SHEET.spill px on past the spine, over the page there, for the shadow it casts on it.
-// It is cut in three so it stands in a spine of any height: its head, its foot, and between them its middle, which
-// repeats every SHEET.period px. All of it is scaled to the spine's width.
-const SHEET = { width: 153, edge: 149, spill: 32, head: 200, period: 400, foot: 200 }
-const sheetPiece = (piece: 'head' | 'middle' | 'foot', scale: number): CSSProperties => ({
+// The spine is a sheet of paper (studio/signal/sheet.py), folded straight and opened out again on the linen, the
+// signal printed on it (studio/signal/print.py). The sheet runs off the screen at its top and foot, so it is one picture
+// repeated down the whole spine, SHEET.period px of it, rendered SHEET.width px wide, its edge SHEET.edge px from its
+// left, and running SHEET.spill px on past the spine, over the page there, for the shadow it casts on it. Its wear along
+// the folds is laid over the print the same way. All of it is scaled to the spine's width.
+const SHEET = { width: 153, edge: 149, spill: 32, period: 400 }
+const sheetLayer = (picture: string, scale: number): CSSProperties => ({
   position: 'absolute',
-  left: 0,
+  inset: 0,
+  right: 'auto',
   width: (SHEET.width + SHEET.spill) * scale,
-  ...(piece === 'head' ? { top: 0, height: SHEET.head * scale } : piece === 'foot' ? { bottom: 0, height: SHEET.foot * scale } : { top: SHEET.head * scale, bottom: SHEET.foot * scale }),
-  backgroundImage: `url(/objects/spine-sheet-${piece}.webp)`,
-  backgroundSize: `${(SHEET.width + SHEET.spill) * scale}px ${(piece === 'middle' ? SHEET.period : piece === 'head' ? SHEET.head : SHEET.foot) * scale}px`,
-  backgroundRepeat: piece === 'middle' ? 'repeat-y' : 'no-repeat',
+  backgroundImage: `url(/objects/${picture}.webp)`,
+  backgroundSize: `${(SHEET.width + SHEET.spill) * scale}px ${SHEET.period * scale}px`,
+  backgroundRepeat: 'repeat-y',
   pointerEvents: 'none',
 })
 // A handmade sheet's deckle mask runs round its tab too (studio/paper/edge.py): it begins DECKLE_IN px in from the
@@ -880,9 +880,7 @@ export const SiteShell = ({ children }: SiteShellProps) => {
           style={{ ...stripStyle(spineTone, 0, stack + 1, { left: 0, width: spine }), filter: 'none' }}
         >
           {/* The sheet, and its shadow on the page past the spine. */}
-          {(['head', 'middle', 'foot'] as const).map((piece) => (
-            <div key={piece} aria-hidden style={sheetPiece(piece, spine / SHEET.width)} />
-          ))}
+          <div aria-hidden style={sheetLayer('spine-sheet', spine / SHEET.width)} />
           {/* A traffic signal printed in four colours on the sheet, a rose, a sunflower with an eye and a lily pad for
               its lamps (studio/signal), multiplied onto the paper, so its folds and facets shade the ink. It runs out to
               the sheet's edge, and its post runs on down past the foot of the spine, so a short window cuts it there. */}
@@ -891,6 +889,8 @@ export const SiteShell = ({ children }: SiteShellProps) => {
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
             <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
           </Link>
+          {/* The ink cracked and scratched off the paper along the folds. */}
+          <div aria-hidden style={sheetLayer('spine-sheet-wear', spine / SHEET.width)} />
         </aside>
         {/* On a phone the stack, turned on its side: its start at the window's foot, its depth across the window past
             the spine, under whose torn edge it runs. */}
