@@ -70,12 +70,13 @@ CATS = [
     ("sniff", 0.32, 0.95, False),
     ("roof", 0.5, 0.97, True),
 ]
+# The cats whose photographs end above their paws: their legs go on behind the post's edge, which covers them this far
+# past their feet, as a share of the width.
+BEHIND_POST, BEHIND = {"walk"}, 0.04
 GAP = 0.05  # between one cat and the next, as a share of the width
 # A phone shows the whole picture down the spine, so its print spreads the cats evenly down the post to this far from
 # its foot, as a share of the width.
 PHONE_FOOT = 0.6
-# How far onto the post the phone print lays each cat, past the side of it nearest the post, as a share of the width.
-SINK = 0.03
 # A phone shows the print about half as wide as a wide screen does, and the whole of its height: its screen is ruled
 # this much coarser, so its dots are as large on the screen and it still reads as print, and its sky only goes as pale
 # down the whole post as a wide screen's goes down what it shows of it.
@@ -100,30 +101,56 @@ def cats(w):
         cat = Image.open(os.path.join(HERE, "art", "cats", f"{name}-cut.png"))
         scale = SIZE * tall * w / (ground * cat.height)
         cat = cat.resize((round(cat.width * scale), round(cat.height * scale)), Image.LANCZOS)
-        out.append((cat.transpose(Image.FLIP_LEFT_RIGHT) if mirror else cat, ground))
+        out.append((cat.transpose(Image.FLIP_LEFT_RIGHT) if mirror else cat, ground, name in BEHIND_POST))
     return out
+
+
+def post(signal, whole=True):
+    """Where the post runs down the signal: the rows it fills below the head, and a line along each of its sides, from
+    all those rows, or only where the post is whole on the picture."""
+    w = signal.width
+    alpha = np.asarray(signal.getchannel("A"), dtype=np.float32) / 255 > 0.5
+    across = alpha.sum(axis=1)
+    # The post is the run of rows below the head that are only as wide as it is, and still on the picture.
+    head = int(np.argmax(across > 0.6 * w))
+    rows = np.nonzero((across > 0) & (across < 0.25 * w) & (np.arange(len(across)) > head))[0]
+    lefts = np.array([np.nonzero(alpha[y])[0].min() for y in rows])
+    if not whole:
+        rows = rows[lefts > 0]
+    right = np.polyfit(rows, [np.nonzero(alpha[y])[0].max() for y in rows], 1)
+    left = np.polyfit(rows, [np.nonzero(alpha[y])[0].min() for y in rows], 1)
+    return rows, left, right
+
+
+def upright(signal):
+    """The signal with its post stood straight: each row below the head slid back by as far as the post has leaned
+    there, so on a phone, which shows the whole post, it runs down the spine and not off its edge at the foot."""
+    rows, _, right = post(signal, whole=False)
+    shift = np.round(right[0] * (rows[0] - np.arange(signal.height))).astype(int)
+    shift[: rows[0]] = 0
+    rgba = np.asarray(signal)
+    out = np.zeros_like(rgba)
+    for y, d in enumerate(shift):
+        out[y] = np.roll(rgba[y], d, axis=0)
+        if d > 0:
+            out[y, :d] = 0
+    return Image.fromarray(out, "RGBA")
 
 
 def lay_cats(signal, air, spread=False):
     """Pastes the cats down the post of the signal, an RGBA image, under the sky air, a colour per row, and returns
-    it: GAP apart, or spread evenly down the whole post to PHONE_FOOT from its foot."""
+    it: GAP apart, or spread evenly down the whole post to PHONE_FOOT from its foot, each pasted over the post."""
     w = signal.width
-    alpha = np.asarray(signal.getchannel("A"), dtype=np.float32) / 255 > 0.5
-    across = alpha.sum(axis=1)
-    # The post is the run of rows below the head that are only as wide as it is.
-    head = int(np.argmax(across > 0.6 * w))
-    rows = np.nonzero((across > 0) & (across < 0.25 * w) & (np.arange(len(across)) > head))[0]
-    right = np.array([np.nonzero(alpha[y])[0].max() for y in rows])
-    slope, offset = np.polyfit(rows, right, 1)
-    edge = lambda y: offset + slope * y
-    lean = np.degrees(np.arctan(slope))
+    rows, left, right = post(signal, whole=not spread)
+    edge = lambda y: right[1] + right[0] * y
+    lean = np.degrees(np.arctan(right[0]))
     out = signal.copy()
     y = rows[0] + 0.12 * w
     laid = cats(w)
     gap = GAP * w
     if spread:
-        gap = (signal.height - PHONE_FOOT * w - y - sum(cat.width for cat, _ in laid)) / (len(laid) - 1)
-    for cat, ground in laid:
+        gap = (signal.height - PHONE_FOOT * w - y - sum(cat.width for cat, _, _ in laid)) / (len(laid) - 1)
+    for cat, ground, behind in laid:
         length = cat.width
         # A quarter turn clockwise: the cat's up is the strip's right, its feet on a line down the strip.
         feet = np.array([cat.height * (1 - ground), cat.width / 2])
@@ -135,20 +162,17 @@ def lay_cats(signal, air, spread=False):
         d = feet - middle
         feet = np.array([np.cos(a) * d[0] + np.sin(a) * d[1], -np.sin(a) * d[0] + np.cos(a) * d[1]]) + np.array(cat.size) / 2
         centre = y + length / 2
-        if spread:
-            # Set by where it touches: the side of it nearest the post, along its middle (a tail hung over the post
-            # at either end does not count), laid a little onto the post, so it sits on it as a cut-out laid there
-            # does, and none stands off it in the air.
-            solid = np.asarray(cat.getchannel("A")) > 128
-            along = np.nonzero(solid.any(axis=1))[0]
-            middle_rows = along[(along > along[0] + 0.15 * len(along)) & (along < along[-1] - 0.15 * len(along))]
-            nearest = np.array([np.argmax(solid[r]) for r in middle_rows if solid[r].any()])
-            feet[0] = np.percentile(nearest, 8)
-            sink = SINK * w
-        else:
-            sink = 0.05 * w
-        at = (round(edge(centre) - sink - feet[0]), round(centre - feet[1]))
+        at = (round(edge(centre) - 0.05 * w - feet[0]), round(centre - feet[1]))
         out.alpha_composite(daylight(cat, air[np.clip(at[1] + np.arange(cat.height), 0, len(air) - 1)]), dest=(max(at[0], 0), at[1]), source=(max(-at[0], 0), 0))
+        if behind:
+            # Its photograph ends above its paws, so its legs go on behind the post's near edge: the post is laid
+            # back over them, from BEHIND past its feet.
+            top, bottom = max(at[1], 0), min(at[1] + cat.height, signal.height)
+            ys, xs = np.mgrid[top:bottom, 0:w]
+            cover = (xs < edge(ys) - 0.05 * w + BEHIND * w) & (np.asarray(signal.getchannel("A"))[top:bottom] > 128)
+            band = np.asarray(out)[top:bottom].copy()
+            band[cover] = np.asarray(signal)[top:bottom][cover]
+            out.paste(Image.fromarray(band, "RGBA"), (0, top))
         y += length + gap
         if y > signal.height:
             break
@@ -192,7 +216,7 @@ def main():
     signal = Image.open(args.source).convert("RGBA")
     for name, spread in (("signal", False), ("signal-phone", True)):
         air = sky(signal.height, signal.width, PHONE_SKY if spread else 1.0)
-        printed(signal, air, spread, name, args.proof)
+        printed(upright(signal) if spread else signal, air, spread, name, args.proof)
 
 
 def printed(signal, air, spread, name, proof):
