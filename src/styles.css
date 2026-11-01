@@ -307,6 +307,9 @@
     bottom: 0;
     color: var(--band-ink);
     filter: drop-shadow(5px 0 7px rgb(0 0 0 / 0.38));
+    /* Each strip is its own layer, so one that only slides as another opens or folds is moved, not painted again:
+       painted again, its masks, blends and shadow cost the slide most of its frames. */
+    will-change: transform;
   }
 
   /* A strip's paper, torn down its edge (SiteShell's tear): the strip is only the shadow's, and its paper
