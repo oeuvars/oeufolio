@@ -106,7 +106,7 @@ const EDGECAST_SPAN = 40
 // right edge, over the page there, for the shadow it casts on it. It is cut in three so it stands in a spine of any
 // height: its head, its foot, and between them its middle, which repeats every WINDOW.period px. All of it is scaled to
 // the spine's width.
-const WINDOW = { width: 153, spill: 32, head: 200, period: 400, foot: 200, glass: { left: 23.7, top: 43.3, right: 30.3, foot: 47.3 } }
+const WINDOW = { width: 153, spill: 32, head: 200, period: 400, foot: 200, glass: { left: 16.3, top: 32.3, right: 22.3, foot: 36.0 } }
 const windowPiece = (piece: 'head' | 'middle' | 'foot', scale: number): CSSProperties => ({
   position: 'absolute',
   left: 0,
@@ -879,8 +879,8 @@ export const SiteShell = ({ children }: SiteShellProps) => {
           className="strip"
           style={{ ...stripStyle(spineTone, 0, stack + 1, { left: 0, width: spine }), filter: 'none' }}
         >
-          {/* The view out of the window, in its glass's box: a traffic signal printed in four colours, a rose, a
-              sunflower with an eye and a lily pad for its lamps (studio/signal). Its post runs on down past the foot of
+          {/* The view out of the window, in its glass's box: a traffic signal photographed through the glass, a
+              rose, a sunflower with an eye and a lily pad for its lamps (studio/signal). Its post runs on down past the foot of
               the window, so a short window cuts it there. */}
           <Link
             to="/"
@@ -888,9 +888,9 @@ export const SiteShell = ({ children }: SiteShellProps) => {
             className="absolute overflow-hidden"
             style={{ left: WINDOW.glass.left * (spine / WINDOW.width), right: WINDOW.glass.right * (spine / WINDOW.width), top: WINDOW.glass.top * (spine / WINDOW.width), bottom: WINDOW.glass.foot * (spine / WINDOW.width) }}
           >
-            {/* A phone shows the whole post down its spine, so its print spreads the cats evenly down it, and it is cut
+            {/* A phone shows the whole post down its spine, so its picture spreads the cats evenly down it, and it is cut
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
-            <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
+            <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover ${mobile ? 'object-left-top' : 'object-top'}`} />
           </Link>
           {/* The window round the view, lying on the page past it, its shadow cast on it. */}
           {(['head', 'middle', 'foot'] as const).map((piece) => (

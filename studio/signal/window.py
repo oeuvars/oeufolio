@@ -32,8 +32,8 @@ DENSITY = 3
 # left, the top and the foot; on the right the page past the spine shows, with the window's shadow on it), the casing's
 # width, how deep the opening is, its lining, the sash's stiles and rails, the bead round its glass, the apron, the
 # stool's thickness, how far its horns run past the casing and how far it stands out into the room.
-DIMS = {"margin": {"left": 0, "right": 7, "top": 2, "foot": 0}, "casing": 13, "depth": 18, "liner": 3, "stile": 7,
-        "top_rail": 8, "bottom_rail": 12, "bead": 2.2, "bead_pitch": 2.5, "apron": 12, "stool": 6, "horn": 3, "stool_out": 11}
+DIMS = {"margin": {"left": 0, "right": 6, "top": 2, "foot": 0}, "casing": 9, "depth": 14, "liner": 2, "stile": 5,
+        "top_rail": 6, "bottom_rail": 9, "bead": 1.6, "bead_pitch": 2.5, "apron": 9, "stool": 5, "horn": 2, "stool_out": 9}
 # How far the camera stands from the wall: near enough that the head's soffit and the stool's top show.
 DISTANCE = 700
 # How far over the page past it the window lies, near enough on it that its shadow starts at its edge; and how far

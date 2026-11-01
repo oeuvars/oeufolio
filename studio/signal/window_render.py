@@ -264,15 +264,18 @@ box("reveal-head", x0 - 1, x1 + 1, -top + 1, -top - liner, -depth, 0.5, across)
 # The casing, moulded as the pin's is: down each side a bead along its outer edge, cut in beads, a quirk, its flat face,
 # and a band stepped up along the opening, its edge rounded over. Over the sides its head, butted, as farmhouse trim
 # is: a deeper board with a bead along its foot, and over that a cap with a rounded nose and a cove under it.
+# Drawn for a casing 13 px wide, and scaled to the casing's width, its depth with it.
 side = [*arc(1.2, 2.3, 1.2, 180, 0, 10), (2.6, 2.1), (2.9, 2.75), (9.1, 2.8), *arc(9.6, 2.8, 0.5, 180, 90, 4),
         (11.4, 3.3), *arc(11.4, 2.4, 0.9, 90, 0, 5), (12.6, 2.0), (13.0, 1.6)]
 head = [(0.0, 4.9), *arc(0.6, 4.9, 0.6, 180, 90, 4), (13.4, 5.5), (13.7, 5.1), *arc(14.9, 4.6, 1.1, 150, -10, 10),
         (16.0, 4.0)]
 cap = [(0.0, 6.0), *arc(1.0, 6.0, 1.0, 180, 90, 6), (1.8, 7.0), *arc(3.0, 7.0, 1.2, 180, 270, 6), (3.0, 5.6)]
-moulding("casing-left", side, range(0, 10), "y", ml, 1, -foot - 1, -mt - cw, upright, upright_beads)
-moulding("casing-right", side, range(0, 10), "y", W - mr, -1, -foot - 1, -mt - cw, upright, upright_beads)
-moulding("casing-head", head, range(8, 18), "x", -mt + 1, -1, ml - 2, W - mr + 2, across, across_beads)
-moulding("casing-head-cap", cap, (), "x", -mt + 2, -1, ml - 3, W - mr + 3, across, across_beads)
+k = cw / 13
+side, head, cap = ([(a * k, u * k) for a, u in profile] for profile in (side, head, cap))
+moulding("casing-left", side, range(0, 10), "y", ml, 1, -foot - 1, -mt - cw + 1, upright, upright_beads)
+moulding("casing-right", side, range(0, 10), "y", W - mr, -1, -foot - 1, -mt - cw + 1, upright, upright_beads)
+moulding("casing-head", head, range(8, 18), "x", -mt + 1, -1, ml - 2 * k, W - mr + 2 * k, across, across_beads)
+moulding("casing-head-cap", cap, (), "x", -mt + 2 * k, -1, ml - 3 * k, W - mr + 3 * k, across, across_beads)
 # The sash, set back in the opening: its stiles and rails, and round its glass a rounded bead, the glazing's moulding,
 # standing off the sash, so the sash meets the view in a profile and not a cut. Its glass, seen from a room by day,
 # shows the view and next to no reflection, so it is only a haze: the page lays the view under it. It runs into the

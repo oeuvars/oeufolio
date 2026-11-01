@@ -2,25 +2,21 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "pillow>=11.3", "scipy"]
 # ///
-"""Prints the signal (studio/signal/render.py) as the references are printed: a coarse four-colour halftone in
-loud colour, the dots a little ragged where the ink spread into the paper and the inks a hair out of register.
+"""Photographs the signal (studio/signal/render.py) as the view out of the spine's window (studio/signal/window.py):
+the street past the window, seen from the room by a camera focused on the window's frame, so a little out of focus,
+brighter than the room and a little hazed with the air between, with a photograph's grain.
 
-First the van-patterned cats (studio/signal/cats.py) are pasted down the post, as the poster's eyes were pasted into its
-signal. The post is their floor: the picture is turned a quarter round for them, so their up is the strip's right and
-they walk, sit and sleep along the strip's length, each on the post's edge, some with a tail hung over it. All of it
-stands against a clear sky, deep blue overhead and paler down the strip. The sky wraps a little way round each cat's
-edge, as daylight does round fur, and its blue goes into the cats' shadows as it does into the signal's, so the cats
-were photographed in the same air as the signal.
+First the van-patterned cats (studio/signal/cats.py) are pasted down the post. The post is their floor: the picture is
+turned a quarter round for them, so their up is the strip's right and they walk, sit and sleep along the strip's
+length, each on the post's edge, some with a tail hung over it. All of it stands against a clear sky, deep blue
+overhead and paler down the strip. The sky wraps a little way round each cat's edge, as daylight does round fur, and
+its blue goes into the cats' shadows as it does into the signal's, so the cats were photographed in the same air as the
+signal.
 
     uv run studio/signal/print.py [--proof DIR]
 
-Each ink is screened at its own angle with a round dot that grows into a chequer at half tone and closes to white
-holes in the shadows, as an offset screen does. The screens are drawn at three times the picture's size and brought
-down, so the dots' edges are soft as printed dots are and not stepped.
-
-Writes public/objects/signal.avif: the inks on white paper, which the page multiplies onto the spine's own paper; and
-public/objects/signal-phone.avif, the same with the cats spread evenly down the whole post, for a phone, which shows
-the whole of it down its spine.
+Writes public/objects/signal.avif, and public/objects/signal-phone.avif, the same with the cats spread evenly down the
+whole post, for a phone, which shows the whole of it down its spine.
 """
 
 import argparse
@@ -32,25 +28,7 @@ from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-UP = 3
-PITCH = 4.8  # the screen's ruling, in the picture's pixels: fine enough that the sky reads as colour first and dots second
-SENT = 360  # the width the page is sent
-# Each ink as what it lets through of white light, its screen angle and how far it sits out of register.
-INKS = {
-    "cyan": ((0.0, 0.6, 0.88), 15, (0.6, -0.4)),
-    "magenta": ((0.9, 0.08, 0.42), 75, (-0.5, 0.5)),
-    "yellow": ((1.0, 0.88, 0.04), 0, (0.0, 0.0)),
-    "black": ((0.1, 0.1, 0.11), 45, (0.0, 0.0)),
-}
-
-
-def separate(rgb):
-    """Splits a colour into cyan, magenta, yellow and black, the black taking all of the grey, so a dark colour is
-    black with one or two inks in its gaps and not a scatter of all three."""
-    # The black runs heavy, so the dark paint prints as a solid with only small holes in it.
-    k = np.clip((1 - rgb.max(axis=2)) * 1.25, 0, 1) ** 0.85
-    rest = np.clip((1 - rgb - k[..., None]) / np.maximum(1 - k[..., None], 1e-3), 0, 1)
-    return {"cyan": rest[..., 0], "magenta": rest[..., 1], "yellow": rest[..., 2], "black": k}
+SENT = 360  # the width the page is sent: the spine shows it about 250 px wide on a dense screen
 
 
 # Down the post from the signal: each cat, how tall it stands off the post as a share of the picture's width, how
@@ -71,23 +49,23 @@ CATS = [
     ("roof", 0.5, 0.97, True),
 ]
 GAP = 0.05  # between one cat and the next, as a share of the width
-# A phone shows the whole picture down the spine, so its print spreads the cats evenly down the post to this far from
+# A phone shows the whole picture down the spine, so its picture spreads the cats evenly down the post to this far from
 # its foot, as a share of the width.
 PHONE_FOOT = 0.6
-# How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
+# How many rows of the post's last whole stretch the phone picture repeats down past where the render cuts the post off.
 POLE_REPEAT = 200
-# A phone sees the signal through the spine's window, whose glass is about twenty times as tall as it is wide: its
-# print is as tall as that, times its width, so the whole of the signal's width shows in the glass and the post runs
-# on down, the cats spread down all of it.
-PHONE_TALL = 20
-# A phone shows the print about half as wide as a wide screen does: its screen is ruled this much coarser, so its dots
-# are as large on the screen and it still reads as print.
-PHONE_PITCH = 2.0
+# A phone sees the signal through the spine's window, whose glass is about eighteen times as tall as it is wide (17.6
+# on a 402 by 874 phone, 18.9 on a 430 by 932 one): its picture is as tall as that, times its width, so the whole of
+# the signal's width shows in the glass and the post runs on down, the cats spread down all of it.
+PHONE_TALL = 18
 SIZE = 0.88  # all of them, so they keep their size against the signal as it is framed
 SKY_TOP = np.array([0.13, 0.38, 0.75], dtype=np.float32)
 SKY_LOW = np.array([0.58, 0.78, 0.95], dtype=np.float32)
 # A phone shows the whole post, so its sky only lightens a little down it and keeps its colour to the foot.
 SKY_LOW_PHONE = np.array([0.2, 0.48, 0.86], dtype=np.float32)
+# The view's photograph: how far out of focus it is, in px of the picture as sent; how much brighter the day is than
+# the room, as a share of the way to white; how much of the air's pale blue lies over it; and its grain.
+DEFOCUS, DAYLIGHT_LIFT, AIR, GRAIN = 1.1, 0.1, 0.08, 0.03
 SHADE = np.array([-0.1, -0.02, 0.1], dtype=np.float32)  # how the sky turns a shadow, the darker the more
 
 
@@ -95,6 +73,12 @@ def sky(h, w, low=SKY_LOW):
     """The sky down the picture, a colour per row: deepest at the top, palest (low) where the tallest screen ends."""
     t = np.clip(np.arange(h, dtype=np.float32) / (9 * w), 0, 1)[:, None] ** 0.85
     return SKY_TOP * (1 - t) + low * t
+
+
+def air_tint(h):
+    """The air's colour down the picture: pale, a little bluer at the top."""
+    t = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
+    return np.array([0.78, 0.86, 0.95], dtype=np.float32) * (1 - t) + np.array([0.86, 0.9, 0.94], dtype=np.float32) * t
 
 
 def cats(w):
@@ -196,22 +180,6 @@ def daylight(cat, behind):
     return Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), "RGBA")
 
 
-def screen(cover, angle, offset, rng, pitch=PITCH):
-    h, w = cover.shape
-    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    xs, ys = xs / UP - offset[0], ys / UP - offset[1]
-    a = np.radians(angle)
-    u = (xs * np.cos(a) + ys * np.sin(a)) * 2 * np.pi / pitch
-    v = (-xs * np.sin(a) + ys * np.cos(a)) * 2 * np.pi / pitch
-    spot = (np.cos(u) + np.cos(v)) / 2  # 1 in the middle of a dot, -1 between them
-    # The ink creeps along the paper's fibres, so a dot's edge wanders.
-    fibre = ndimage.gaussian_filter(rng.standard_normal((h, w)).astype(np.float32), UP * 0.7)
-    fibre /= fibre.std()
-    # Only where there is ink to spread: blank paper takes none.
-    level = (spot + 1) / 2 + 0.025 * fibre * np.sqrt(np.clip(cover * (1 - cover) * 4, 0, 1))
-    return np.where(cover > 0.015, np.clip((level - (1 - cover)) * UP * 2.2 + 0.5, 0, 1), 0)
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", default=os.path.join(HERE, "art", "signal.png"))
@@ -222,36 +190,30 @@ def main():
     for name, spread in (("signal", False), ("signal-phone", True)):
         view = upright(signal, round(signal.width * PHONE_TALL)) if spread else signal
         air = sky(view.height, view.width, SKY_LOW_PHONE if spread else SKY_LOW)
-        printed(view, air, spread, name, args.proof)
+        photographed(view, air, spread, name, args.proof)
 
 
-def printed(signal, air, spread, name, proof):
+def photographed(signal, air, spread, name, proof):
     image = np.asarray(lay_cats(signal, air, spread), dtype=np.float32) / 255
     alpha = image[..., 3:]
     rgb = image[..., :3] * alpha + air[:, None, :] * (1 - alpha)
-    # A press gains contrast and pushes colour: the dark paint goes deep and the lamps stay bright.
-    rgb = np.clip((rgb - 0.5) * 1.12 + 0.5, 0, 1)
-    grey = rgb.mean(axis=2, keepdims=True)
-    rgb = np.clip(grey + (rgb - grey) * 1.45, 0, 1)
     h, w = rgb.shape[:2]
-    big = np.asarray(Image.fromarray((rgb * 255).astype(np.uint8)).resize((w * UP, h * UP), Image.BICUBIC), dtype=np.float32) / 255
-
+    out = Image.fromarray((rgb * 255).round().astype(np.uint8), "RGB").resize((SENT, round(h * SENT / w)), Image.LANCZOS)
+    rgb = np.asarray(out, dtype=np.float32) / 255
+    # Seen from the room through the window, by a camera focused on the window's frame: the street past it a little out
+    # of focus, brighter than the room and a little hazed with the air between.
+    rgb = ndimage.gaussian_filter(rgb, (DEFOCUS, DEFOCUS, 0))
+    rgb = 1 - (1 - rgb) * (1 - DAYLIGHT_LIFT)
+    rgb = rgb * (1 - AIR) + air_tint(rgb.shape[0]) * AIR
     rng = np.random.default_rng(7)
-    paper = np.ones_like(big)
-    for ink, cover in separate(big).items():
-        through, angle, offset = INKS[ink]
-        dots = screen(cover, angle, offset, rng, PITCH * PHONE_PITCH if spread else PITCH)
-        paper *= 1 - dots[..., None] * (1 - np.array(through, dtype=np.float32))
-    printed = np.asarray(Image.fromarray((np.clip(paper, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS), dtype=np.float32) / 255
-
-    out = Image.fromarray((printed * 255).astype(np.uint8), "RGB")
-    # The spine shows it about 250 pixels wide on a dense screen. Sent any larger, the screened sky only weighs more.
-    out = out.resize((SENT, round(out.height * SENT / out.width)), Image.LANCZOS)
+    grain = ndimage.gaussian_filter(rng.standard_normal(rgb.shape[:2]).astype(np.float32), 0.6)
+    rgb = np.clip(rgb * (1 + GRAIN * grain / grain.std())[..., None], 0, 1)
+    out = Image.fromarray((rgb * 255).round().astype(np.uint8), "RGB")
     if proof:
         os.makedirs(proof, exist_ok=True)
         out.save(os.path.join(proof, f"{name}-print.png"))
         return
-    out.save(os.path.join(ROOT, "public", "objects", f"{name}.avif"), quality=62, subsampling="4:4:4", speed=4)
+    out.save(os.path.join(ROOT, "public", "objects", f"{name}.avif"), quality=70, subsampling="4:4:4", speed=4)
 
 
 main()
