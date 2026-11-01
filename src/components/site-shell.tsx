@@ -101,18 +101,19 @@ const CLOTH_TAB_HANDOVER = 20
 // Where a strip's rendered edge lies, from its edge, and how wide it runs (studio/edgecast FRAME).
 const EDGECAST_FROM = -6
 const EDGECAST_SPAN = 40
-// The spine is a window (studio/signal/window.py): a tall painted window set in the wall, rendered WINDOW.width px
-// wide, and the signal and its cats are the view outside it, laid under it in its glass's box. It is cut in three so it
-// stands in a spine of any height: its head, its foot, and between them its middle, which repeats every
-// WINDOW.period px. All of it is scaled to the spine's width.
-const WINDOW = { width: 153, head: 200, period: 400, foot: 200, glass: { left: 23, top: 26, right: 30, foot: 30 } }
+// The spine is a window (studio/signal/window.py): a tall painted window, rendered WINDOW.width px wide, and the signal
+// and its cats are the view outside it, laid under it in its glass's box. Its picture runs WINDOW.spill px on past its
+// right edge, over the page there, for the shadow it casts on it. It is cut in three so it stands in a spine of any
+// height: its head, its foot, and between them its middle, which repeats every WINDOW.period px. All of it is scaled to
+// the spine's width.
+const WINDOW = { width: 153, spill: 32, head: 200, period: 400, foot: 200, glass: { left: 23, top: 26, right: 30, foot: 30 } }
 const windowPiece = (piece: 'head' | 'middle' | 'foot', scale: number): CSSProperties => ({
   position: 'absolute',
   left: 0,
-  right: 0,
+  width: (WINDOW.width + WINDOW.spill) * scale,
   ...(piece === 'head' ? { top: 0, height: WINDOW.head * scale } : piece === 'foot' ? { bottom: 0, height: WINDOW.foot * scale } : { top: WINDOW.head * scale, bottom: WINDOW.foot * scale }),
   backgroundImage: `url(/objects/spine-window-${piece}.webp)`,
-  backgroundSize: `100% ${(piece === 'middle' ? WINDOW.period : piece === 'head' ? WINDOW.head : WINDOW.foot) * scale}px`,
+  backgroundSize: `${(WINDOW.width + WINDOW.spill) * scale}px ${(piece === 'middle' ? WINDOW.period : piece === 'head' ? WINDOW.head : WINDOW.foot) * scale}px`,
   backgroundRepeat: piece === 'middle' ? 'repeat-y' : 'no-repeat',
   pointerEvents: 'none',
 })

@@ -193,11 +193,11 @@ def caster(name, *bounds):
 
 # The page under the window, round its opening, `lift` px below the casing's back, as each sheet of the stack lies
 # over the next: caught shadow only.
-lift = spec["lift"]
+lift, spill = spec["lift"], spec["spill"]
 caster("under-left", -40, x0, 40, -L - 40, -lift - 1, -lift)
-caster("under-right", x1, W + 40, 40, -L - 40, -lift - 1, -lift)
-caster("under-top", -40, W + 40, 40, -top, -lift - 1, -lift)
-caster("under-foot", -40, W + 40, -foot, -L - 40, -lift - 1, -lift)
+caster("under-right", x1, W + spill + 40, 40, -L - 40, -lift - 1, -lift)
+caster("under-top", -40, W + spill + 40, 40, -top, -lift - 1, -lift)
+caster("under-foot", -40, W + spill + 40, -foot, -L - 40, -lift - 1, -lift)
 # The opening's lining, back from the casing to the sash: its two sides and its head.
 box("reveal-left", x0 - 1, x0 + liner, -top + 1, -foot, -depth, 0.5, upright)
 box("reveal-right", x1 - liner, x1 + 1, -top + 1, -foot, -depth, 0.5, upright)
@@ -272,17 +272,20 @@ links.new(turn.outputs["Vector"], room.inputs["Vector"])
 links.new(room.outputs["Color"], nodes["Background"].inputs["Color"])
 nodes["Background"].inputs["Strength"].default_value = spec["room"]
 
-# Square to the window, its picture plane the casing's back, exactly W across and L down.
+# Square to the window, its picture plane the casing's back, L down.
 distance = spec["distance"]
 camera_data = bpy.data.cameras.new("room")
 camera_data.sensor_fit = "HORIZONTAL"
-camera_data.angle = 2 * math.atan(W / 2 / distance)
+# The picture runs `spill` px on past the window's right edge, for its shadow on the page there to fade out in; the
+# camera stays square to the window, its frame shifted over.
+camera_data.angle = 2 * math.atan((W + spill) / 2 / distance)
+camera_data.shift_x = spill / 2 / (W + spill)
 camera_data.clip_end = 5000
 camera = bpy.data.objects.new("room", camera_data)
 camera.location = (W / 2, -L / 2, distance)
 scene.collection.objects.link(camera)
 scene.camera = camera
-scene.render.resolution_x = round(W * spec["density"])
+scene.render.resolution_x = round((W + spill) * spec["density"])
 scene.render.resolution_y = round(L * spec["density"])
 scene.render.filepath = os.path.join(work, "window.png")
 bpy.ops.render.render(write_still=True)
