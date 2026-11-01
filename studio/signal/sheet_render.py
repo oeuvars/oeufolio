@@ -2,8 +2,9 @@
 
     blender -b --factory-startup -P studio/signal/sheet_render.py -- WORK
 
-WORK holds spec.json, which sheet.py writes: the sheet's facets, in CSS px (one Blender unit to the px), x across, y down
-(negative) and z up off the linen. Each facet is flat and shaded flat, so the creases between them are crisp. The
+WORK holds spec.json, which sheet.py writes, and lift.f32, the sheet's lift off the linen at each corner of a grid over
+it, in CSS px (one Blender unit to the px), x across, y down (negative) and z up off the linen. Each square of the grid
+is flat and shaded flat, so the folds are crisp creases. The
 linen under it is there only for the shadow the sheet casts on it: the page shows its own linen there. Seen straight
 down, without perspective, so the sheet's edge stands where the page lays the print's; lit by the copy stand's room
 (studio/desk's stage) and a low, small sun, all the same at any height of the sheet, so its middle repeats.
@@ -15,6 +16,7 @@ import os
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Quaternion, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "desk"))
@@ -74,13 +76,22 @@ bump.inputs["Distance"].default_value = 0.2
 links.new(tooth.outputs["Fac"], bump.inputs["Height"])
 links.new(bump.outputs["Normal"], shader.inputs["Normal"])
 
+(x0, x1, nx), (y0, y1, ny) = spec["xs"], spec["ys"]
+lift = np.fromfile(os.path.join(work, "lift.f32"), dtype=np.float32).reshape(ny, nx)
+x, y = np.meshgrid(np.linspace(x0, x1, nx, dtype=np.float32), np.linspace(y0, y1, ny, dtype=np.float32))
+corners = np.stack([x, -y, lift], axis=-1).reshape(-1, 3)
+at = np.arange(nx * ny).reshape(ny, nx)
+# Each square's corners round it anticlockwise seen from above, so it faces up off the linen.
+squares = np.stack([at[:-1, :-1], at[1:, :-1], at[1:, 1:], at[:-1, 1:]], axis=-1).reshape(-1, 4)
 mesh = bpy.data.meshes.new("sheet")
-mesh.from_pydata([tuple(c) for c in spec["corners"]], [], [tuple(f) for f in spec["facets"]])
-for polygon in mesh.polygons:
-    # Facing up off the linen, as the page sees it.
-    if polygon.normal.z < 0:
-        polygon.flip()
-mesh.update()
+mesh.vertices.add(len(corners))
+mesh.vertices.foreach_set("co", corners.ravel())
+mesh.loops.add(squares.size)
+mesh.loops.foreach_set("vertex_index", squares.ravel().astype(np.int32))
+mesh.polygons.add(len(squares))
+mesh.polygons.foreach_set("loop_start", np.arange(0, squares.size, 4, dtype=np.int32))
+mesh.update(calc_edges=True)
+mesh.validate()
 mesh.materials.append(paper)
 sheet = bpy.data.objects.new("sheet", mesh)
 scene.collection.objects.link(sheet)

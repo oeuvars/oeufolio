@@ -1,10 +1,11 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "pillow>=11.3", "scipy"]
+# dependencies = ["numpy", "pillow>=11.3"]
 # ///
 """The sheet the spine is: the signal's print (print.py) is on a sheet of paper that was folded and crushed and
-smoothed out again, lying on the linen, its creases crisp and its facets catching the light, its edge lifted off the
-linen where the folds hold it up, so its shadow on the linen comes and goes along it (sheet_render.py).
+opened out again, lying on the linen: straight creases across it, each panel between them flat and catching the light
+its own way, and its edge lifted off the linen in straight runs where the folds hold it up, so its shadow on the linen
+widens and narrows in straight runs, kinked where a crease meets the edge (sheet_render.py).
 
     uv run studio/signal/sheet.py [--samples 256] [--proof DIR]
 
@@ -24,7 +25,6 @@ import tempfile
 
 import numpy as np
 from PIL import Image, ImageFilter
-from scipy.spatial import Delaunay
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -34,21 +34,23 @@ DENSITY = 3
 # The sheet's right edge, from the spine's left, and how far past the spine its shadow is drawn. Its other edges run
 # off the screen.
 EDGE, SPILL = 149, 32
-# The crumple: about how far apart the facets' corners are, in px, and how far up or down each is pushed.
-FACET, CRUMPLE = 400 / 30, 1.5
-# The folds: one down the middle of the sheet, a valley, and one across it every PERIOD px, a ridge, each as steep as
-# this, so the sheet stands up off the linen towards its edge and along its folds.
-VALLEY, RIDGE = 0.055, 3.2
-# Close to each fold the paper is bent sharply, as a pressed crease is: down into the valley and up to the ridge, this
-# far, within this many px of it.
-CREASE, CREASE_REACH = 1.8, 9
-# The paper, and the light: the room's, and a low sun from up and to the left of the screen, small, so the facets and
-# the shadow on the linen are crisp.
+# The sheet is a fine grid of corners STEP px apart, each lifted off the linen by the folds; each square of it is flat,
+# so a fold, where the lift turns, is a straight crisp crease.
+STEP = 0.5
+# The folds. Down the middle of the sheet a valley, rising this steeply to each side, so the sheet stands up off the
+# linen towards its edge. Across it every PERIOD px a ridge, rising this steeply to it from halfway between.
+VALLEY, RIDGE = 0.05, 0.016
+# And in each PERIOD px of it, CREASES more folds, straight across it at a slant, each a ridge or a valley this steep
+# within its reach of it (in px), and no more than RISE px high.
+CREASES, CREASE_SLOPE, CREASE_REACH, RISE = 6, (0.12, 0.22), (12, 40), 4.0
+# The paper, and the light: the room's, and a low sun from up and to the left of the screen, as wide as a window seen
+# from across a room, so the shadow on the linen is dark and sharp where the sheet lies on it and paler and softer
+# where its edge stands up off it.
 PAPER = "#f2efe8"
-ROOM, SUN, SUN_ANGLE = 0.8, 1.5, 2.5
+ROOM, SUN, SUN_ANGLE = 0.7, 1.8, 6
 SUN_FROM = (-0.75, 0.5, 0.55)
 # How far the picture is stopped down, so the paper's flat white sits a little under white and its facets show.
-EXPOSURE = -0.05
+EXPOSURE = -0.2
 # A photograph's grain, as a part of each pixel's light, and how soft its lens is, in rendered px.
 GRAIN, SOFT = 0.025, 0.5
 
@@ -58,37 +60,25 @@ def linear(hex_colour):
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
 
 
-def crumpled():
-    """The sheet as facets: corners scattered over one PERIOD of it and repeated down past both its ends, with rows of
-    them down the folds so the folds are straight creases, each pushed up off the linen by the folds and the crumple.
-    Returns the corners (x, y down and negative, z up off the linen) and the facets, as corner numbers."""
-    rng = np.random.default_rng(11)
-    left = -12
-    step = PERIOD / 60
-    across = np.arange(left + FACET / 2, EDGE, FACET)
-    down = np.arange(0, PERIOD, FACET)
-    gx, gy = np.meshgrid(across, down)
-    points = np.stack([gx.ravel(), gy.ravel()], 1) + rng.uniform(-0.38, 0.38, (gx.size, 2)) * FACET
-    middle, ridge = EDGE / 2, PERIOD / 2
-    points = points[(np.abs(points[:, 0] - middle) > 3) & (np.abs(points[:, 1] - ridge) > 3) & (points[:, 0] < EDGE - 3) & (points[:, 0] > left + 2)]
-    rows = np.arange(0, PERIOD, step)
-    lines = [np.stack([np.full_like(rows, x), rows], 1) for x in (left, middle, EDGE)]
-    cross = np.arange(left, EDGE, step)
-    lines.append(np.stack([np.append(cross, EDGE), np.full(len(cross) + 1, ridge)], 1))
-    points = np.concatenate([points, *lines])
-    noise = rng.normal(0, CRUMPLE, len(points))
-    # The creases stay straight: their corners are pushed only a little.
-    on_fold = (np.abs(points[:, 0] - middle) < 0.5) | (np.abs(points[:, 1] - ridge) < 0.5)
-    noise[on_fold] *= 0.3
-    from_valley, from_ridge = np.abs(points[:, 0] - middle), np.abs(points[:, 1] - ridge)
-    height = VALLEY * from_valley + RIDGE * (1 - from_ridge / ridge) + noise
-    height += CREASE * (np.clip(1 - from_ridge / CREASE_REACH, 0, 1) - np.clip(1 - from_valley / CREASE_REACH, 0, 1))
-    # Repeated down the length, from a period above its top to one past its foot.
-    repeats = range(-1, LENGTH // PERIOD + 2)
-    every = np.concatenate([np.column_stack([points[:, 0], -(points[:, 1] + k * PERIOD), height]) for k in repeats])
-    every[:, 2] -= every[:, 2].min()
-    facets = Delaunay(every[:, :2]).simplices
-    return every, facets
+def folded():
+    """The sheet's lift off the linen at each corner of its grid, rows down it from a little above its top to a little
+    past its foot, columns across it from a little past the screen's left edge to its own edge. The folds repeat every
+    PERIOD px down it."""
+    rng = np.random.default_rng(5)
+    xs = np.arange(-12, EDGE + STEP / 2, STEP)
+    ys = np.arange(-12, LENGTH + 12 + STEP / 2, STEP)  # down the sheet
+    x, y = np.meshgrid(xs, ys)
+    middle = EDGE / 2
+    lift = VALLEY * np.abs(x - middle) + RIDGE * np.abs((y % PERIOD) - PERIOD / 2)
+    for _ in range(CREASES):
+        at = (rng.uniform(0, EDGE), rng.uniform(0, PERIOD))
+        slant = np.radians(rng.uniform(-50, 50))
+        reach = rng.uniform(*CREASE_REACH)
+        slope = min(rng.uniform(*CREASE_SLOPE), RISE / reach) * rng.choice((-1, 1))
+        for k in range(-2, LENGTH // PERIOD + 3):
+            off = -np.sin(slant) * (x - at[0]) + np.cos(slant) * (y - at[1] - k * PERIOD)
+            lift += slope * np.clip(reach - np.abs(off), 0, None)
+    return xs, ys, (lift - lift.min()).astype(np.float32)
 
 
 def photographed(image):
@@ -112,11 +102,12 @@ def main():
     parser.add_argument("--samples", type=int, default=256)
     parser.add_argument("--proof")
     args = parser.parse_args()
-    corners, facets = crumpled()
+    xs, ys, lift = folded()
     with tempfile.TemporaryDirectory() as work:
         spec = {"width": WIDTH, "length": LENGTH, "period": PERIOD, "density": DENSITY, "edge": EDGE, "spill": SPILL}
         spec |= {"samples": args.samples, "paper": linear(PAPER), "room": ROOM, "sun": SUN, "sun_angle": SUN_ANGLE, "sun_from": SUN_FROM, "exposure": EXPOSURE}
-        spec |= {"corners": corners.round(3).tolist(), "facets": facets.tolist()}
+        spec |= {"xs": [float(xs[0]), float(xs[-1]), len(xs)], "ys": [float(ys[0]), float(ys[-1]), len(ys)]}
+        lift.tofile(os.path.join(work, "lift.f32"))
         with open(os.path.join(work, "spec.json"), "w") as out:
             json.dump(spec, out)
         subprocess.run(["blender", "-b", "--factory-startup", "-P", os.path.join(HERE, "sheet_render.py"), "--", work], check=True, stdout=subprocess.DEVNULL)
