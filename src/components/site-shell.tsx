@@ -734,7 +734,10 @@ export const SiteShell = ({ children }: SiteShellProps) => {
   }
   const uprightOf = (i: number): CSSProperties => {
     const { top, foot } = marginsOf(i)
-    return { ...upright, height: openWidthOf(i), '--page-top': `${top}px`, '--page-foot': `${foot}px`, '--page-room': `${openWidthOf(i) - top - foot}px` } as CSSProperties
+    // The desk's mat is the strip itself, so it runs on under the spine's torn edge, rulers and all: started past it,
+    // it would leave a band between the spine and the mat.
+    const beneath: CSSProperties = tones[i].fills ? { top: 0, width: metrics.height } : {}
+    return { ...upright, ...beneath, height: openWidthOf(i), '--page-top': `${top}px`, '--page-foot': `${foot}px`, '--page-room': `${openWidthOf(i) - top - foot}px` } as CSSProperties
   }
   // A page laid upright along a folded phone strip, slid so its row `at` (a part of the way down it) lies in the middle
   // of what shows of the strip: past the strip before and its tab, and short of the band the strip's own tab stands on.
@@ -873,7 +876,9 @@ export const SiteShell = ({ children }: SiteShellProps) => {
           {/* A traffic signal printed in four colours, a rose, a sunflower with an eye and a lily pad for its
               lamps (studio/signal). It runs out to the tear, which cuts it as it cuts the paper, and its post runs on down
               past the foot of the strip, so a short window cuts it there. */}
-          <Link to="/" aria-label={profile.handle} className="torn">
+          {/* The print is torn along its own line, further in than the paper's, so the paper's white core shows past
+              it down the tear, as torn printed paper's does. */}
+          <Link to="/" aria-label={profile.handle} className="torn" style={{ maskImage: 'linear-gradient(#000, #000), var(--torn-surface)' }}>
             {/* A phone shows the whole post down its spine, so its print spreads the cats evenly down it, and it is cut
                 from the left, where the post leans to at its foot, not the right, where there is only sky past the cats. */}
             <img alt="" src={mobile ? '/objects/signal-phone.avif' : '/objects/signal.avif'} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-top' : 'object-top'}`} />
@@ -944,11 +949,6 @@ export const SiteShell = ({ children }: SiteShellProps) => {
                   className={`panel scroll-quiet overflow-x-hidden ${mobile ? 'overflow-y-hidden' : 'overflow-y-auto'} ${hangs(tones[i]) ? 'panel-hangs' : ''}`}
                   style={sheets(tones[i]) ? sheet(i, tones[i]) : undefined}
                 >
-                  {/* On a phone the desk's page starts past the spine's torn edge, so the mat's own leather runs on under
-                      the spine as the contact strip's hide does, in place of the bare panel's colour. */}
-                  {mobile && tones[i].fills && (
-                    <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "url('/objects/mat/leather.avif') 0 0 / 160px 160px, var(--color-mat)" }} />
-                  )}
                   {tones[i].surface && (
                     <div
                       aria-hidden
