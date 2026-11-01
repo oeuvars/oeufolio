@@ -254,6 +254,9 @@ const PAGE = '@container relative flex min-h-full flex-col pr-[clamp(1rem,2.6vw,
 const slide = { type: 'spring', stiffness: 60, damping: 13.5, mass: 1 } as const
 // How far of the way a tab pulled on a phone has to be taken for its strip to open when it is let go.
 const PULL_OPENS = 0.3
+// How the stack follows a finger pulling a tab: a quick flick reaches the page as only a few far-apart moves, so the
+// stack eases to each over a moment rather than leaping there.
+const FOLLOW = { type: 'tween', ease: 'easeOut', duration: 0.12 } as const
 // On a phone the résumé's desk runs across the window's top, at most this much its size.
 const RESUME_LARGEST = 0.7
 // The row of the page a folded phone strip shows, as a part of the way down the page laid for it: the card's name.
@@ -907,7 +910,7 @@ export const SiteShell = ({ children }: SiteShellProps) => {
                 className={`strip ${reachesOver(i) ? 'strip-reaches' : ''}`}
                 initial={false}
                 animate={pulled ? { left: lerp(lefts[i], pulled.lefts[i]), width: lerp(widths[i], pulled.widths[i]) } : { left: lefts[i], width: widths[i] }}
-                transition={pulled ? instant : transition}
+                transition={pulled ? FOLLOW : transition}
                 style={{ ...stripStyle(tones[i], i + 1, stack - i, {}, tops), ...tears[i] }}
               >
                 {/* A page that hangs covers its whole strip, so the strip has no paper of its own to show at the tear. */}
@@ -941,6 +944,11 @@ export const SiteShell = ({ children }: SiteShellProps) => {
                   className={`panel scroll-quiet overflow-x-hidden ${mobile ? 'overflow-y-hidden' : 'overflow-y-auto'} ${hangs(tones[i]) ? 'panel-hangs' : ''}`}
                   style={sheets(tones[i]) ? sheet(i, tones[i]) : undefined}
                 >
+                  {/* On a phone the desk's page starts past the spine's torn edge, so the mat's own leather runs on under
+                      the spine as the contact strip's hide does, in place of the bare panel's colour. */}
+                  {mobile && tones[i].fills && (
+                    <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "url('/objects/mat/leather.avif') 0 0 / 160px 160px, var(--color-mat)" }} />
+                  )}
                   {tones[i].surface && (
                     <div
                       aria-hidden
