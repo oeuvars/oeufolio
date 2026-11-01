@@ -80,9 +80,10 @@ POLE_REPEAT = 200
 # on a 390 by 844 one, 15.0 on a 430 by 932 one): its print is as tall as that, times its width, so the whole of the
 # signal's width shows down the spine and the post runs on down, the cats spread down all of it.
 PHONE_TALL = 14
-# A phone shows the print about half as wide as a wide screen does: its screen is ruled this much coarser, so its dots
-# are as large on the screen and it still reads as print.
-PHONE_PITCH = 2.0
+# A phone's spine shows the print about 62 px wide, 186 device px on a phone's 3x screen: it is sent PHONE_SENT px wide,
+# about as many as it is shown, so the phone does not shrink the dots into moire, and its screen is ruled this much as
+# fine as a wide screen's, about 2.5 px a dot as sent, a fine texture under the colour rather than a coarse grain.
+PHONE_SENT, PHONE_PITCH = 192, 1.3
 SIZE = 0.88  # all of them, so they keep their size against the signal as it is framed
 SKY_TOP = np.array([0.13, 0.38, 0.75], dtype=np.float32)
 SKY_LOW = np.array([0.58, 0.78, 0.95], dtype=np.float32)
@@ -246,7 +247,8 @@ def printed(signal, air, spread, name, proof):
 
     out = Image.fromarray((printed * 255).astype(np.uint8), "RGB")
     # The spine shows it about 250 pixels wide on a dense screen. Sent any larger, the screened sky only weighs more.
-    out = out.resize((SENT, round(out.height * SENT / out.width)), Image.LANCZOS)
+    sent = PHONE_SENT if spread else SENT
+    out = out.resize((sent, round(out.height * sent / out.width)), Image.LANCZOS)
     if proof:
         os.makedirs(proof, exist_ok=True)
         out.save(os.path.join(proof, f"{name}-print.png"))
