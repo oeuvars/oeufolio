@@ -3,10 +3,10 @@
 # dependencies = ["numpy", "pillow>=11.3"]
 # ///
 """The sheet the spine is: the signal's print (print.py) is on a sheet of paper that was folded and opened out again,
-lying on the linen (sheet_render.py). It was folded straight, down its middle and across it every PERIOD px, so it lies
-nearly flat, its edge lifted a little and evenly off the linen and its shadow there a near-straight band, widest where
-a fold across it holds the edge up. Each fold is a crisp crease with small creases crowding it, as a pressed fold
-leaves, and along it the ink is cracked and scratched off the paper's white.
+lying on the linen (sheet_render.py). It was folded once, straight down its length, in half, and so it lies nearly flat:
+the fold on the linen, each half rising evenly from it, its edge lifted a little off the linen and its shadow there a
+near-straight band. The fold is a crisp crease with small creases crowding it, as a pressed fold leaves, and down it
+the ink is cracked and scratched off the paper's white. Nothing crosses the sheet: it was never folded across.
 
     uv run studio/signal/sheet.py [--samples 256] [--proof DIR]
 
@@ -14,7 +14,7 @@ The sheet runs off the screen at its top and foot, so it is the same all down: i
 spine WIDTH px wide and its middle PERIOD cut out, for the page to repeat down the whole spine. Writes
 public/objects/spine-sheet.webp, the paper, lit, which the page multiplies the print onto, and past the sheet's edge,
 EDGE px from its left, SPILL px of its shadow on the linen, transparent but for that; and spine-sheet-wear.webp, the
-cracks and scratches along the folds, which the page lays over the print.
+cracks and scratches down the fold, which the page lays over the print.
 """
 
 import argparse
@@ -34,18 +34,18 @@ DENSITY = 3
 # The sheet's right edge, from the spine's left, and how far past the spine its shadow is drawn. Its other edges run
 # off the screen.
 EDGE, SPILL = 149, 32
-# The sheet is a fine grid of corners STEP px apart, each lifted off the linen by the folds; each square of it is flat,
-# so a fold, where the lift turns, is a straight crisp crease.
+# The sheet is a fine grid of corners STEP px apart, each lifted off the linen by the fold; each square of it is flat,
+# so the fold, where the lift turns, is a straight crisp crease.
 STEP = 0.5
-# The folds, straight. Down the middle of the sheet a valley, rising this steeply to each side; across it every PERIOD
-# px a ridge, rising this steeply to it; each pressed sharp, this much steeper within CREASE_REACH px of it.
-VALLEY, RIDGE = 0.075, 0.008
+# The fold, down the middle of the sheet: a valley, rising this steeply to each side, pressed sharp, this much steeper
+# within CREASE_REACH px of it.
+VALLEY = 0.075
 CREASE, CREASE_REACH = 0.18, 3
-# The sheet does not lie quite flat between its folds: it rolls this many px up and down along its edge, slowly.
+# The sheet does not lie quite flat: it rolls this many px up and down along its edge, slowly.
 ROLL = 0.7
-# The small creases a pressed fold leaves crowding it: so many to a PERIOD of each fold, so long, so far from the fold
-# at most, and each a little ridge or valley so steep within its reach.
-WRINKLES, WRINKLE_LENGTH, WRINKLE_FROM, WRINKLE_SLOPE, WRINKLE_REACH = 14, (8, 34), 7, (0.12, 0.3), (0.6, 1.6)
+# The small creases a pressed fold leaves crowding it: so many to a PERIOD of it, so long, so far from the fold at
+# most, and each a little ridge or valley so steep within its reach.
+WRINKLES, WRINKLE_LENGTH, WRINKLE_FROM, WRINKLE_SLOPE, WRINKLE_REACH = 22, (8, 34), 7, (0.12, 0.3), (0.6, 1.6)
 # The paper, and the light: the room's, and a low sun from up and to the left of the screen, as wide as a window seen
 # from across a room, so the shadow on the linen is dark and sharp where the sheet lies on it and paler and softer
 # where its edge stands up off it.
@@ -56,9 +56,9 @@ SUN_FROM = (-0.75, 0.5, 0.55)
 EXPOSURE = -0.2
 # A photograph's grain, as a part of each pixel's light, and how soft its lens is, in rendered px.
 GRAIN, SOFT = 0.025, 0.5
-# The wear along the folds: the crack down each, how much of the ink it takes off, and the scratches beside it, so
-# many to a PERIOD of each fold, so long, so far from it at most.
-CRACK, SCRATCHES, SCRATCH_LENGTH, SCRATCH_FROM = 0.75, 26, (2, 10), 6
+# The wear down the fold: the crack down it, how much of the ink it takes off, and the scratches beside it, so many to
+# a PERIOD of it, so long, so far from it at most.
+CRACK, SCRATCHES, SCRATCH_LENGTH, SCRATCH_FROM = 0.75, 40, (2, 10), 6
 WEAR_WHITE = (232, 229, 222)
 
 
@@ -67,17 +67,11 @@ def linear(hex_colour):
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
 
 
-def along_folds(rng, count, reach, length, slant):
-    """Short strokes beside the folds, so many to a PERIOD of each: their middles within `reach` px of a fold, their
-    lengths in `length`, each turned off the fold's line by up to `slant` degrees. Each is (middle x, middle y, angle,
-    length), y down the sheet within one PERIOD, the angle from across the sheet."""
-    strokes = []
-    for _ in range(count):
-        # Down the middle fold.
-        strokes.append((EDGE / 2 + rng.normal(0, reach / 2), rng.uniform(0, PERIOD), 90 + rng.uniform(-slant, slant), rng.uniform(*length)))
-        # Across the sheet, on the fold there.
-        strokes.append((rng.uniform(0, EDGE), PERIOD / 2 + rng.normal(0, reach / 2), rng.uniform(-slant, slant), rng.uniform(*length)))
-    return strokes
+def along_fold(rng, count, reach, length, slant):
+    """Short strokes beside the fold, so many to a PERIOD of it: their middles within `reach` px of it, their lengths in
+    `length`, each turned off the fold's line by up to `slant` degrees. Each is (middle x, middle y, angle, length), y
+    down the sheet within one PERIOD, the angle from across the sheet."""
+    return [(EDGE / 2 + rng.normal(0, reach / 2), rng.uniform(0, PERIOD), 90 + rng.uniform(-slant, slant), rng.uniform(*length)) for _ in range(count)]
 
 
 def folded(rng):
@@ -87,13 +81,12 @@ def folded(rng):
     xs = np.arange(-12, EDGE + STEP / 2, STEP)
     ys = np.arange(-12, LENGTH + 12 + STEP / 2, STEP)  # down the sheet
     x, y = np.meshgrid(xs, ys)
-    from_valley, from_ridge = np.abs(x - EDGE / 2), np.abs((y % PERIOD) - PERIOD / 2)
-    lift = VALLEY * from_valley + RIDGE * (PERIOD / 2 - from_ridge)
-    lift += CREASE * (np.clip(CREASE_REACH - from_ridge, 0, None) - np.clip(CREASE_REACH - from_valley, 0, None))
+    from_fold = np.abs(x - EDGE / 2)
+    lift = VALLEY * from_fold - CREASE * np.clip(CREASE_REACH - from_fold, 0, None)
     phase = rng.uniform(0, 2 * np.pi, 2)
     turn = 2 * np.pi * y / PERIOD
     lift += ROLL * (x / EDGE) * (np.sin(turn + phase[0]) + 0.5 * np.sin(2 * turn + phase[1]))
-    for mx, my, angle, length in along_folds(rng, WRINKLES, WRINKLE_FROM, WRINKLE_LENGTH, 12):
+    for mx, my, angle, length in along_fold(rng, WRINKLES, WRINKLE_FROM, WRINKLE_LENGTH, 12):
         a = np.radians(angle)
         direction = np.array([np.cos(a), np.sin(a)])
         slope = rng.uniform(*WRINKLE_SLOPE) * rng.choice((-1, 1))
@@ -107,8 +100,8 @@ def folded(rng):
 
 
 def worn(rng):
-    """The wear along the folds, PERIOD px of it: the paper's white where the ink has cracked off down each fold, in a
-    broken line, and in scratches beside it. Drawn at four times the picture's density and brought down."""
+    """The wear down the fold, PERIOD px of it: the paper's white where the ink has cracked off down it, in a broken
+    line, and in scratches beside it. Drawn at four times the picture's density and brought down."""
     up = DENSITY * 4
     w, h = (WIDTH + SPILL) * up, PERIOD * up
     # Drawn three PERIODs tall and folded onto the middle one, so what crosses its top or foot comes back round.
@@ -119,21 +112,15 @@ def worn(rng):
         for k in range(3):
             draw.line([(x0 * up, (y0 + k * PERIOD) * up), (x1 * up, (y1 + k * PERIOD) * up)], fill=int(255 * strength), width=max(1, round(width * up)))
 
-    # The cracks: down each fold, in short runs that wander a little, with gaps.
-    for horizontal in (False, True):
-        at = 0.0
-        span = EDGE if horizontal else PERIOD
-        while at < span:
-            run = rng.uniform(3, 16)
-            if rng.random() < 0.75:
-                off = rng.normal(0, 0.25, 2)
-                width, strength = rng.uniform(0.25, 0.6), CRACK * rng.uniform(0.5, 1)
-                if horizontal:
-                    stroke(at, PERIOD / 2 + off[0], min(at + run, EDGE), PERIOD / 2 + off[1], width, strength)
-                else:
-                    stroke(EDGE / 2 + off[0], at, EDGE / 2 + off[1], at + run, width, strength)
-            at += run + rng.uniform(0.5, 4)
-    for mx, my, angle, length in along_folds(rng, SCRATCHES, SCRATCH_FROM, SCRATCH_LENGTH, 25):
+    # The crack: down the fold, in short runs that wander a little, with gaps.
+    at = 0.0
+    while at < PERIOD:
+        run = rng.uniform(3, 16)
+        if rng.random() < 0.75:
+            off = rng.normal(0, 0.25, 2)
+            stroke(EDGE / 2 + off[0], at, EDGE / 2 + off[1], at + run, rng.uniform(0.25, 0.6), CRACK * rng.uniform(0.5, 1))
+        at += run + rng.uniform(0.5, 4)
+    for mx, my, angle, length in along_fold(rng, SCRATCHES, SCRATCH_FROM, SCRATCH_LENGTH, 25):
         a = np.radians(angle)
         dx, dy = np.cos(a) * length / 2, np.sin(a) * length / 2
         stroke(mx - dx, my - dy, mx + dx, my + dy, rng.uniform(0.15, 0.35), rng.uniform(0.2, 0.55))
