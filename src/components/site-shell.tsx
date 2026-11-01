@@ -769,7 +769,8 @@ export const SiteShell = ({ children }: SiteShellProps) => {
   // On a phone a tab can be taken and pulled to open its strip by hand. The stack is laid as it would be with that
   // strip open, and the pull carries it there as far as the finger has gone, along the strip edge that moves furthest
   // between the two: pulled past PULL_OPENS of the way, the strip opens, and short of it, the stack falls back. A phone
-  // opens every strip to the room the others leave it, so the stack with a strip open is laid as roomFor says.
+  // opens every strip to the room the others leave it, so the stack with a strip open is laid as roomFor says. The open
+  // strip's own tab pulls the other way: taken down, it folds its strip and opens the one above it, whose strip it uncovers.
   const stackWith = (k: number) => {
     const sizes = profile.nav.map((_, i) => (i === k ? roomFor(k) : folds(i)))
     const at: number[] = []
@@ -781,8 +782,10 @@ export const SiteShell = ({ children }: SiteShellProps) => {
   const pullRef = useRef<{ k: number; from: number; travel: number; amount: number; moved: boolean } | null>(null)
   // A pull let go is not a tap: the click that follows it is swallowed.
   const pulledOff = useRef(false)
-  const pullOf = (k: number): TabProps['pull'] => {
-    if (!mobile || k === index) return undefined
+  const pullOf = (tab: number): TabProps['pull'] => {
+    // The strip the pull opens: the tab's own, or for the open strip's tab, the one above it.
+    const k = tab === index ? tab + 1 : tab
+    if (!mobile || k >= count) return undefined
     return {
       onPointerDown: (event) => {
         if (event.button !== 0) return
