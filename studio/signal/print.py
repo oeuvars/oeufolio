@@ -70,7 +70,11 @@ CATS = [
     ("sniff", 0.32, 0.95, False),
     ("roof", 0.5, 0.97, True),
 ]
+FIRST = 0.12  # how far down the post from the signal's head the first cat starts, as a share of the width
 GAP = 0.05  # between one cat and the next, as a share of the width
+# A phone's print is taller than the post the cats fill, so the signal is let down it until its last cat stands this
+# far from the print's foot, as a share of the width, with open sky over the signal.
+PHONE_FOOT = 0.6
 # How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
 POLE_REPEAT = 200
 # A phone's spine is about fourteen times as tall as the folded sheet on it is wide (14.0 on a 402 by 874 phone, 13.5
@@ -149,16 +153,28 @@ def upright(signal, tall):
     return Image.fromarray(out, "RGBA")
 
 
+def let_down(signal):
+    """The signal let down its print, a phone's, until its last cat would stand PHONE_FOOT from the foot: its rows moved
+    down, sky (transparent) over them, and the post's foot, which runs on past the print, cut there."""
+    w = signal.width
+    rows, _, _ = post(signal, whole=False)
+    lengths = [cat.width for cat, _ in cats(w)]
+    end = rows[0] + FIRST * w + sum(lengths) + GAP * w * (len(lengths) - 1)
+    drop = max(0, round(signal.height - PHONE_FOOT * w - end))
+    rgba = np.asarray(signal)
+    return Image.fromarray(np.concatenate([np.zeros((drop,) + rgba.shape[1:], rgba.dtype), rgba[: signal.height - drop]]), "RGBA")
+
+
 def lay_cats(signal, air, spread=False):
     """Pastes the cats down the post of the signal, an RGBA image, under the sky air, a colour per row, and returns
-    it: GAP apart down from the signal, each pasted over the post. A phone's taller print keeps the same gaps, so its
-    post runs on bare below the last cat."""
+    it: GAP apart down from the signal, each pasted over the post. A phone's taller print keeps the same gaps, its signal let
+    down it so the cats reach its foot."""
     w = signal.width
     rows, left, right = post(signal, whole=not spread)
     edge = lambda y: right[1] + right[0] * y
     lean = np.degrees(np.arctan(right[0]))
     out = signal.copy()
-    y = rows[0] + 0.12 * w
+    y = rows[0] + FIRST * w
     laid = cats(w)
     gap = GAP * w
     for cat, ground in laid:
@@ -217,7 +233,7 @@ def main():
 
     signal = Image.open(args.source).convert("RGBA")
     for name, spread in (("signal", False), ("signal-phone", True)):
-        view = upright(signal, round(signal.width * PHONE_TALL)) if spread else signal
+        view = let_down(upright(signal, round(signal.width * PHONE_TALL))) if spread else signal
         air = sky(view.height, view.width, SKY_LOW_PHONE if spread else SKY_LOW)
         printed(view, air, spread, name, args.proof)
 
