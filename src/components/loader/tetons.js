@@ -5,8 +5,8 @@
 // screen at about three and a half pixels a character, from the photograph as studio/tetons/ascii.py worked it over
 // (public/loader/tetons.webp: each point's colour, and the tone that picks its character) and the ridge it traced
 // (public/loader/tetons.txt, with the birds). A hiss of noise lies over it all, and now and then the picture tears for
-// a moment like a weak signal: a line or two of it slips sideways. Once everything is in, the type goes out cell by cell
-// and the picture is lifted. It is drawn on a canvas, one character to a cell. A classic script, not a module: no
+// a moment like a weak signal: a line or two of it slips sideways. Once everything is in, the camera pushes in on the
+// writing and the picture softens and goes, while the site, a little closer behind it, settles back and sharpens. It is drawn on a canvas, one character to a cell. A classic script, not a module: no
 // imports, nothing left on window.
 ;(() => {
   const root = document.getElementById('loader')
@@ -61,10 +61,15 @@
   const BANDS = 2
   const SLIP = 12
   const TINTS = ['rgba(255,255,255,.05)', 'rgba(0,0,0,.12)', 'rgba(255,48,128,.06)', 'rgba(0,255,236,.06)']
-  // On the way out each bird's characters break down through these, a step every so often; the mountains' simply go.
+  // On the way out each bird's characters break down through these, a step every so often, over this long.
   const DECAY = '%+:. '
   const STEP = 45
   const SCATTER = 520
+  // The way out, a push in on the writing, in ms and as parts of it: how far the picture is pushed in and how sharply
+  // that gathers, how blurred it is at the end, when it fades (late and short, so the picture and the site are never
+  // long half over each other), and the site's start, a little closer and soft, from which it settles once its share
+  // of the way out begins.
+  const DOLLY = { duration: 1200, push: 0.9, gather: 1.6, blur: 5, fade: [0.45, 0.85], site: { scale: 1.08, blur: 6, from: 0.35 } }
   // A page in by this is from the cache, and the paper is lifted straight off without the picture being shown.
   const QUICK = 250
   // The first time in a session the picture is shown at least this long, in ms.
@@ -193,7 +198,6 @@
       this.context = this.canvas.getContext('2d')
       this.base = document.createElement('canvas')
       this.born = performance.now()
-      this.rand = random(23)
       this.lay()
     }
 
@@ -336,7 +340,6 @@
       base.drawImage(ground, 0, 0, cols * cell, rows * size)
       base.globalAlpha = 1
       base.drawImage(ink, 0, 0, w, h)
-      this.order = null
       this.context.setTransform(dpr, 0, 0, dpr, 0, 0)
       this.flock = []
       if (!FLOCK.count) return
@@ -421,26 +424,6 @@
             context.fillText(char, x, y + this.baseline)
           }
         }
-      }
-    }
-
-    /** Puts the mountains' type out on the base, cell by cell in a random order, as far as `share` of it. */
-    fade(share) {
-      if (!this.order) {
-        this.order = []
-        for (let i = 0; i < this.chars.length; i++) if (this.chars[i] !== ' ') this.order.push(i)
-        for (let i = this.order.length - 1; i > 0; i--) {
-          const j = Math.floor(this.rand() * (i + 1))
-          ;[this.order[i], this.order[j]] = [this.order[j], this.order[i]]
-        }
-        this.faded = 0
-      }
-      const base = this.base.getContext('2d')
-      base.fillStyle = this.art.night
-      const until = Math.min(this.order.length, Math.round(share * this.order.length))
-      for (; this.faded < until; this.faded++) {
-        const i = this.order[this.faded]
-        base.fillRect((i % this.cols) * this.cell, Math.floor(i / this.cols) * this.size, this.cell + 0.5, this.size + 0.5)
       }
     }
   }
@@ -572,30 +555,49 @@ html:has(#loader>.ldr-paper){overflow:hidden}
       this.frame = requestAnimationFrame((next) => this.tick(next))
     }
 
-    /** Takes the paper away: the type put out first if `scattered`, or lifted plainly. */
-    leave(scattered) {
+    /** Takes the paper away: pushed in on and let go of if `pushed`, or lifted plainly. */
+    leave(pushed) {
       this.left = true
       cancelAnimationFrame(this.frame)
       removeEventListener('resize', this.relay)
+      // The page under the paper, which settles back from a little closer as the picture goes.
+      const site = [...document.body.children].filter((node) => node !== root && node.tagName !== 'SCRIPT')
+      const settle = (scale, blur) => {
+        for (const node of site) {
+          node.style.transform = scale === 1 ? '' : `scale(${scale})`
+          node.style.filter = blur > 0.01 ? `blur(${blur.toFixed(2)}px)` : ''
+        }
+      }
       const done = () => {
         cancelAnimationFrame(this.frame)
+        settle(1, 0)
+        for (const node of site) node.style.transformOrigin = ''
         root.replaceChildren()
         root.removeAttribute('role')
         root.removeAttribute('aria-label')
         root.removeAttribute('aria-valuenow')
         this.style.remove()
       }
-      const lift = () => {
+      if (!pushed) {
         this.paper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in', fill: 'forwards' })
-        setTimeout(done, 280)
+        return setTimeout(done, 280)
       }
-      if (!scattered) return lift()
       try {
         sessionStorage.setItem('loader', 'played')
       } catch {}
       root.style.pointerEvents = 'none'
-      // Each bird's characters break down at a moment of their own, while the mountains' go out cell by cell and
-      // the birds fly on.
+      // The picture and the page are both moved about the writing's middle, so the push is in on it.
+      const canvas = this.picture.canvas
+      canvas.style.animation = 'none'
+      canvas.style.opacity = '1'
+      canvas.style.transformOrigin = `50% ${WRITING.at * 100}%`
+      const focus = `${innerWidth / 2}px ${innerHeight * WRITING.at + scrollY}px`
+      for (const node of site) node.style.transformOrigin = focus
+      // The paper's night goes, so the page shows wherever the picture has faded.
+      this.paper.style.background = 'transparent'
+      const noise = this.static.noise
+      noise.style.animation = 'none'
+      // Each bird's characters break down at a moment of their own while the birds fly on.
       const rand = random(3)
       const moments = new Map()
       let age = 0
@@ -604,15 +606,25 @@ html:has(#loader>.ldr-paper){overflow:hidden}
         if (!moments.has(key)) moments.set(key, rand() * SCATTER)
         return Math.floor((age - moments.get(key)) / STEP)
       }
+      const part = (u, [from, to]) => Math.min(1, Math.max(0, (u - from) / (to - from)))
       const start = performance.now()
       const frame = (now) => {
         age = Math.max(0, now - start)
-        this.picture.fade(Math.min(1, age / SCATTER))
+        const u = Math.min(1, age / DOLLY.duration)
+        const push = u ** DOLLY.gather
+        canvas.style.transform = `scale(${1 + DOLLY.push * push})`
+        canvas.style.filter = `blur(${(DOLLY.blur * u * u).toFixed(2)}px)`
+        const f = part(u, DOLLY.fade)
+        canvas.style.opacity = String(1 - f * f * (3 - 2 * f))
+        noise.style.opacity = String(NOISE * (1 - u))
+        const s = 1 - (1 - part(u, [DOLLY.site.from, 1])) ** 3
+        settle(DOLLY.site.scale - (DOLLY.site.scale - 1) * s, DOLLY.site.blur * (1 - s))
         this.static.tick(now, false)
         this.picture.draw(now, [], gone)
-        if (age < SCATTER + STEP * DECAY.length) this.frame = requestAnimationFrame(frame)
-        else lift()
+        if (u < 1) this.frame = requestAnimationFrame(frame)
+        else done()
       }
+      settle(DOLLY.site.scale, DOLLY.site.blur)
       this.frame = requestAnimationFrame(frame)
     }
   }
