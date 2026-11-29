@@ -454,7 +454,12 @@ def main():
     floor = sheet.reshape(-1, 3).mean(0) + FLOOR
     # The folded strips are light already: their windows have the wall taken off as the poster's has, and their words
     # are copied off the poster's light, before the passages and the highlighter went on round them.
-    cuts = sign_words(np.clip(signed - floor, 0, None), title)
+    # They are cut from the sign lit over the wall with its windows painted out in the wall's dark: the painter's window
+    # runs under the first e, and its light would come through the letter's counters and ring it in yellow.
+    windows = np.clip(box_mask(shape, [box for _, box, _, _ in WINDOW_SWAPS] + [CANDLE, WOMAN, CURTAIN, RED, CITY, SAX, SITTER, CURTAINS, YELLOW, GLOW, BALCONY, RIGHT], 1.5 * SCALE), 0, 1)[..., None]
+    dark = np.median(bare[windows[..., 0] < 0.01], 0)
+    lone, _ = light_sign(bare * (1 - windows) + dark * windows, title, shape)
+    cuts = sign_words(np.clip(lone - floor, 0, None), title)
     strip = gridded(bare, floor, cuts, STRIP_GRID, STRIP_CELLS, STRIP_WORDS, STRIP_WORD, True)
     band = gridded(bare, floor, cuts, BAND_GRID, BAND_CELLS, BAND_WORDS, BAND_WORD, False)
     for name, image in (("poster", np.clip(picture - floor, 0, None)), ("poster-strip", strip), ("poster-band", band)):
