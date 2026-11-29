@@ -5,6 +5,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
   "observability": { "enabled": true },
+  "workers_dev": true,
   "routes": [
     { "pattern": "anurag.gg", "custom_domain": true },
     { "pattern": "www.anurag.gg", "custom_domain": true }
