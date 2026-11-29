@@ -453,16 +453,11 @@ def main():
     # as light (a screen), so the wall it shows is the paper.
     floor = sheet.reshape(-1, 3).mean(0) + FLOOR
     # The folded strips are light already: their windows have the wall taken off as the poster's has, and their words
-    # are copied off the poster's light, before the passages and the highlighter went on round them.
-    # They are cut from the sign lit over the wall with its windows painted out in the wall's dark: the painter's window
-    # runs under the first e, and its light would come through the letter's counters and ring it in yellow.
-    windows = np.clip(box_mask(shape, [box for _, box, _, _ in WINDOW_SWAPS] + [CANDLE, WOMAN, CURTAIN, RED, CITY, SAX, SITTER, CURTAINS, YELLOW, GLOW, BALCONY, RIGHT], 1.5 * SCALE), 0, 1)[..., None]
-    # Painted in the wall's light right round the sign, which its glow lifts the other letters' counters off; the wall
-    # as a whole is darker, and a letter over it comes out harder than the rest.
-    near = ndimage.distance_transform_edt(title < 0.5) < WORD_ROOM * SCALE
-    dark = np.median(bare[near & (windows[..., 0] < 0.01) & (title < 0.5)], 0)
-    lone, _ = light_sign(bare * (1 - windows) + dark * windows, title, shape)
-    cuts = sign_words(np.clip(lone - floor, 0, None), title)
+    # are the poster's sign as it is lit, without the passages and the highlighter that went on round it.
+    # They are cut from the sign lit over no wall at all, so each letter's glow is only its own: lit over the poster's
+    # wall, the windows and the wall's uneven light come through the glow, ringing a letter here, flattening it there.
+    lone, _ = light_sign(np.zeros_like(bare), title, shape)
+    cuts = sign_words(lone, title)
     strip = gridded(bare, floor, cuts, STRIP_GRID, STRIP_CELLS, STRIP_WORDS, STRIP_WORD, True)
     band = gridded(bare, floor, cuts, BAND_GRID, BAND_CELLS, BAND_WORDS, BAND_WORD, False)
     for name, image in (("poster", np.clip(picture - floor, 0, None)), ("poster-strip", strip), ("poster-band", band)):
