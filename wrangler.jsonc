@@ -4,5 +4,9 @@
   "compatibility_date": "2026-10-19",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "routes": [
+    { "pattern": "anurag.gg", "custom_domain": true },
+    { "pattern": "www.anurag.gg", "custom_domain": true }
+  ]
 }
