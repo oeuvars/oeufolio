@@ -85,10 +85,15 @@ GRID_LOOSE, GRID_LIGHT = 0.16, 0.82
 # How much of a window's light bleeds out round it into the dark, and how far, as times its edge's blur: the poster's
 # windows are a blurred photograph's, their light spreading onto the wall.
 GRID_BLEED, GRID_BLEED_REACH = 0.3, 4
-# The folded strips' words are the poster's own, copied off it with the light round them. Round the letters, no more
-# of the poster's light is copied than its sign's glow is there at most: this much at the letters' edge, falling off by
-# a factor e every so many of the reference's pixels. The glow is always under that, so it comes whole; a window's
-# light or a passage's beside the letters is brighter, so it is held down to it.
+# The folded strips' words are the poster's own, copied off it with the light round them: all of it as far as the sign's
+# glow spreads on the poster, then falling smoothly to none before the edge of the room they are cut with (WORD_PAD),
+# as distances from the letters in the reference's pixels.
+WORD_GLOW = (20, 56)
+# The poster's glow round its letters, measured off it between its windows: this bright at the letters' edge, falling
+# off by a factor e every so many of the reference's pixels.
+WORD_HAZE = (0.65, 5.5)
+# The old sign's glow in the reference is never brighter than this much at the letters' edge, falling off by a factor e
+# every so many of the reference's pixels; a window's light beside the letters is, so it is held down to it.
 WORD_EDGE, WORD_FALL = 0.9, 4.5
 # The room a folded strip's word is cut with round its letters, as far as its glow reaches, and the room round them its
 # size and place (STRIP_WORDS, BAND_WORDS) are measured with, in the reference's pixels.
@@ -238,16 +243,13 @@ def through_reference(image):
 
 def sign_words(light, title):
     """The sign's two words copied off the poster's light (the poster as the page shows it, its wall taken off), each
-    with the room round it its glow runs into (WORD_PAD), and round the letters no more of the light than the sign's
-    glow is there at most (WORD_EDGE, WORD_FALL), so only the sign and its glow come with it."""
+    with the room round it its glow runs into (WORD_PAD), the light faded out across WORD_GLOW so the cut has no edge."""
     pad = WORD_PAD * SCALE
     away = ndimage.distance_transform_edt(title < 0.5) / SCALE
-    most = WORD_EDGE * np.exp(-away / WORD_FALL)
-    luma = light @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-    # What is brighter than the glow could be is held down to it, in the sign's own colour, so no window's comes along.
-    over = (luma > most)[..., None]
-    held = np.where(over, most[..., None] * SIGN / (SIGN @ np.array([0.2126, 0.7152, 0.0722], np.float32)), light)
-    return [held[(base - RISE) * SCALE - pad : (base + FALL) * SCALE + pad, x0 * SCALE - pad : x1 * SCALE + pad] for x0, x1, base in WORDS]
+    near, far = WORD_GLOW
+    u = np.clip((away - near) / (far - near), 0, 1)
+    light = light * (1 - u * u * (3 - 2 * u))[..., None]
+    return [light[(base - RISE) * SCALE - pad : (base + FALL) * SCALE + pad, x0 * SCALE - pad : x1 * SCALE + pad] for x0, x1, base in WORDS]
 
 def resized(image, width, height):
     image = Image.fromarray((np.clip(image, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -454,10 +456,20 @@ def main():
     floor = sheet.reshape(-1, 3).mean(0) + FLOOR
     # The folded strips are light already: their windows have the wall taken off as the poster's has, and their words
     # are the poster's sign as it is lit, without the passages and the highlighter that went on round it.
-    # They are cut from the sign lit over no wall at all, so each letter's glow is only its own: lit over the poster's
-    # wall, the windows and the wall's uneven light come through the glow, ringing a letter here, flattening it there.
+    # They are cut from the sign lit over no wall, so its glow comes whole and the same round every letter: the wall
+    # round the poster's sign carries its windows' edges and the painter's light under the first e. Most of the glow
+    # round the poster's letters is the photograph's, the old sign's light left on that wall, so it is laid back as a
+    # haze falling off from the letters as the poster's does (WORD_HAZE), mottled as a photograph's light is.
     lone, _ = light_sign(np.zeros_like(bare), title, shape)
-    cuts = sign_words(lone, title)
+    weights = np.array([0.2126, 0.7152, 0.0722], np.float32)
+    rng = np.random.default_rng(19)
+    mottle = 1 + 0.15 * reference_noise(rng, shape, 3) + 0.1 * reference_noise(rng, shape, 10)
+    reach, fall = WORD_HAZE
+    # Never as bright as the letters, so the glow cannot thicken them.
+    haze = np.minimum(reach * np.exp(-ndimage.distance_transform_edt(title < 0.5) / SCALE / fall) * mottle, reach)
+    own = lone @ weights
+    extra = np.clip((haze - own) / np.maximum(1 - own, 1e-3), 0, 1)[..., None] * SIGN / (SIGN @ weights)
+    cuts = sign_words(1 - (1 - lone) * (1 - extra), title)
     strip = gridded(bare, floor, cuts, STRIP_GRID, STRIP_CELLS, STRIP_WORDS, STRIP_WORD, True)
     band = gridded(bare, floor, cuts, BAND_GRID, BAND_CELLS, BAND_WORDS, BAND_WORD, False)
     for name, image in (("poster", np.clip(picture - floor, 0, None)), ("poster-strip", strip), ("poster-band", band)):
