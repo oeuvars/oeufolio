@@ -46,11 +46,12 @@ INKS = {
 }
 
 
-def separate(rgb):
+def separate(rgb, ceiling=1.0):
     """Splits a colour into cyan, magenta, yellow and black, the black taking all of the grey, so a dark colour is
-    black with one or two inks in its gaps and not a scatter of all three."""
+    black with one or two inks in its gaps and not a scatter of all three. The black stops at ceiling, so what is
+    left of a very dark colour goes to the other inks."""
     # The black runs heavy, so the dark paint prints as a solid with only small holes in it.
-    k = np.clip((1 - rgb.max(axis=2)) * 1.25, 0, 1) ** 0.85
+    k = np.minimum(np.clip((1 - rgb.max(axis=2)) * 1.25, 0, 1) ** 0.85, ceiling)
     rest = np.clip((1 - rgb - k[..., None]) / np.maximum(1 - k[..., None], 1e-3), 0, 1)
     return {"cyan": rest[..., 0], "magenta": rest[..., 1], "yellow": rest[..., 2], "black": k}
 
@@ -87,6 +88,7 @@ PHONE_TALL = 14
 # about as many as it is shown, so the phone does not shrink the dots into moire, and its screen is ruled this much as
 # fine as a wide screen's, about 2.5 px a dot as sent, a fine texture under the colour rather than a coarse grain.
 PHONE_SENT, PHONE_PITCH = 192, 1.3
+SKY_BLACK = 0.85  # the most black ink a scene's own sky takes, as a share of the paper, so a dark sky prints plum, not grey
 SIZE = 0.88  # all of them, so they keep their size against the signal as it is framed
 
 
@@ -246,9 +248,16 @@ def printed(signal, backdrop, shade, spread, name, proof):
     h, w = rgb.shape[:2]
     big = np.asarray(Image.fromarray((rgb * 255).astype(np.uint8)).resize((w * UP, h * UP), Image.BICUBIC), dtype=np.float32) / 255
 
+    # Where the scene shows, the black stops short of all the ink, so a dark sky keeps its colour in the other inks. At
+    # full black a night sky prints as flat charcoal, and the glow of the lamps, which brings the colour back, starts
+    # at a hard edge there, a dome cut into the sky. The signal and the cats keep their full black.
+    shows = np.asarray(Image.fromarray((alpha[..., 0] * 255).astype(np.uint8)).resize((w * UP, h * UP), Image.BICUBIC), dtype=np.float32)[..., None] / 255
+    sky, full = separate(big, SKY_BLACK), separate(big)
+
     rng = np.random.default_rng(7)
     paper = np.ones_like(big)
-    for ink, cover in separate(big).items():
+    for ink in full:
+        cover = sky[ink] + (full[ink] - sky[ink]) * shows[..., 0]
         through, angle, offset = INKS[ink]
         dots = screen(cover, angle, offset, rng, PITCH * PHONE_PITCH if spread else PITCH)
         paper *= 1 - dots[..., None] * (1 - np.array(through, dtype=np.float32))
