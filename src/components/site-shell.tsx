@@ -953,10 +953,11 @@ export const SiteShell = ({ children, sky }: SiteShellProps) => {
               foot of the spine, so a short window cuts it there. */}
           <Link to="/" aria-label={profile.handle} className="absolute inset-y-0 left-0" style={{ width: printWidth }}>
             {/* A phone shows the whole post down its spine, so its print stands the post straight down it, the cats
-                down to its foot and sky over the signal, framed by printTop. */}
+                down to its foot and sky over the signal, framed by printTop. The prints are asked for by their hash,
+                so a browser that kept an earlier print, of another height, fetches the one printTop is set for. */}
             <img
               alt=""
-              src={`/objects/signal/${sky}${mobile ? '-phone' : ''}.avif`}
+              src={`/objects/signal/${sky}${mobile ? '-phone' : ''}.avif?v=${signal.version}`}
               draggable={false}
               className={`size-full object-cover mix-blend-multiply ${mobile ? '' : 'object-top'}`}
               style={mobile ? { objectPosition: `left ${printTop}px` } : undefined}

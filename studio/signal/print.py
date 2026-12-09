@@ -21,10 +21,12 @@ down, so the dots' edges are soft as printed dots are and not stepped.
 Writes public/objects/signal/<scene>.avif for each scene: the inks on white paper, which the page multiplies onto the
 spine's own paper; and public/objects/signal/<scene>-phone.avif, the same with the post stood straight and run on
 down, for a phone, which shows the whole of it down its spine. Writes src/components/signal.json, how tall the phone's
-print is against its width and how far down it the signal's head stands, for the page to frame it by.
+print is against its width and how far down it the signal's head stands, for the page to frame it by, and a hash of the
+prints, which the page asks for them by.
 """
 
 import argparse
+import hashlib
 import json
 import os
 
@@ -232,17 +234,26 @@ def main():
 
     signal = Image.open(args.source).convert("RGBA")
     phone, drop = let_down(upright(signal, round(signal.width * PHONE_TALL)))
-    # The page frames the phone's print by where the signal's head stands on it.
-    head = int(np.argmax((np.asarray(phone.getchannel("A")) > 128).any(axis=1)))
-    with open(os.path.join(ROOT, "src", "components", "signal.json"), "w") as out:
-        json.dump({"phone": {"tall": phone.height / phone.width, "head": round(head / phone.height, 4)}}, out)
-        out.write("\n")
     for scene in args.scene or scenes.SCENES:
         # The phone's signal is let down its sheet, so its scene is painted from as far above the wide print's top.
         for name, view, origin, spread in ((scene, signal, 0, False), (f"{scene}-phone", phone, -drop, True)):
             backdrop, shade = scenes.paint(scene, view.height, view.width, origin)
             printed(view, backdrop, shade, spread, name, args.proof)
             print("printed", name, flush=True)
+
+    # The page frames the phone's print by where the signal's head stands on it. The prints keep their names across
+    # deploys and a browser keeps them for a while, so the page asks for them by a hash of all of them: a browser that
+    # kept an earlier print, of another height, fetches this one, and never frames the one by the other's numbers.
+    head = int(np.argmax((np.asarray(phone.getchannel("A")) > 128).any(axis=1)))
+    prints = os.path.join(ROOT, "public", "objects", "signal")
+    stamp = hashlib.sha256()
+    for name in sorted(os.listdir(prints)):
+        stamp.update(name.encode())
+        with open(os.path.join(prints, name), "rb") as made:
+            stamp.update(made.read())
+    with open(os.path.join(ROOT, "src", "components", "signal.json"), "w") as out:
+        json.dump({"phone": {"tall": phone.height / phone.width, "head": round(head / phone.height, 4)}, "version": stamp.hexdigest()[:10]}, out)
+        out.write("\n")
 
 
 def printed(signal, backdrop, shade, spread, name, proof):
