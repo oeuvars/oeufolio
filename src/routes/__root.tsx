@@ -6,10 +6,12 @@ import { Loader, cover } from '../components/loader'
 import { NotFound } from '../components/not-found'
 import { SiteShell } from '../components/site-shell'
 import { pages, site } from '../content'
+import { currentSky } from '../lib/sky'
 
 import appCss from '../styles.css?url'
 
 const RootLayout = () => {
+  const { sky } = Route.useLoaderData()
   // A path that is not a page, a page that broke, and a page that is not one of the folders (the résumé) have no
   // strip to open, so each is shown on its own, outside the stack.
   const bare = useRouterState({
@@ -26,7 +28,7 @@ const RootLayout = () => {
 
   return (
     <InStack.Provider value>
-      <SiteShell>
+      <SiteShell sky={sky}>
         <Outlet />
       </SiteShell>
     </InStack.Provider>
@@ -95,6 +97,9 @@ export const Route = createRootRoute({
       },
     ],
   }),
+  // The scene is the one the page was first rendered in, kept for as long as the page is open.
+  loader: () => ({ sky: currentSky() }),
+  shouldReload: false,
   shellComponent: RootDocument,
   component: RootLayout,
   notFoundComponent: NotFound,

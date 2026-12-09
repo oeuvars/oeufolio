@@ -8,19 +8,19 @@ loud colour, the dots a little ragged where the ink spread into the paper and th
 First the van-patterned cats (studio/signal/cats.py) are pasted down the post, as the poster's eyes were pasted into its
 signal. The post is their floor: the picture is turned a quarter round for them, so their up is the strip's right and
 they walk, sit and sleep along the strip's length, each on the post's edge, some with a tail hung over it. All of it
-stands against a clear sky, deep blue overhead and paler down the strip. The sky wraps a little way round each cat's
-edge, as daylight does round fur, and its blue goes into the cats' shadows as it does into the signal's, so the cats
-were photographed in the same air as the signal.
+stands in one of the scenes of studio/signal/scenes.py, one for each part of the day. The scene's sky wraps a little
+way round each cat's edge, as daylight does round fur, and its light goes into the cats' shadows as it does into the
+signal's, so the cats were photographed in the same air as the signal.
 
-    uv run studio/signal/print.py [--proof DIR]
+    uv run studio/signal/print.py [--scene NAME] [--proof DIR]
 
 Each ink is screened at its own angle with a round dot that grows into a chequer at half tone and closes to white
 holes in the shadows, as an offset screen does. The screens are drawn at three times the picture's size and brought
 down, so the dots' edges are soft as printed dots are and not stepped.
 
-Writes public/objects/signal.avif: the inks on white paper, which the page multiplies onto the spine's own paper; and
-public/objects/signal-phone.avif, the same with the post stood straight and run on down, for a phone, which shows
-the whole of it down its spine.
+Writes public/objects/signal/<scene>.avif for each scene: the inks on white paper, which the page multiplies onto the
+spine's own paper; and public/objects/signal/<scene>-phone.avif, the same with the post stood straight and run on
+down, for a phone, which shows the whole of it down its spine.
 """
 
 import argparse
@@ -29,6 +29,8 @@ import os
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+
+import scenes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -86,17 +88,6 @@ PHONE_TALL = 14
 # fine as a wide screen's, about 2.5 px a dot as sent, a fine texture under the colour rather than a coarse grain.
 PHONE_SENT, PHONE_PITCH = 192, 1.3
 SIZE = 0.88  # all of them, so they keep their size against the signal as it is framed
-SKY_TOP = np.array([0.13, 0.38, 0.75], dtype=np.float32)
-SKY_LOW = np.array([0.58, 0.78, 0.95], dtype=np.float32)
-# A phone shows the whole post, so its sky only lightens a little down it and keeps its colour to the foot.
-SKY_LOW_PHONE = np.array([0.2, 0.48, 0.86], dtype=np.float32)
-SHADE = np.array([-0.1, -0.02, 0.1], dtype=np.float32)  # how the sky turns a shadow, the darker the more
-
-
-def sky(h, w, low=SKY_LOW):
-    """The sky down the picture, a colour per row: deepest at the top, palest (low) where the tallest screen ends."""
-    t = np.clip(np.arange(h, dtype=np.float32) / (9 * w), 0, 1)[:, None] ** 0.85
-    return SKY_TOP * (1 - t) + low * t
 
 
 def cats(w):
@@ -155,18 +146,20 @@ def upright(signal, tall):
 
 def let_down(signal):
     """The signal let down its print, a phone's, until its last cat would stand PHONE_FOOT from the foot: its rows moved
-    down, sky (transparent) over them, and the post's foot, which runs on past the print, cut there."""
+    down, sky (transparent) over them, and the post's foot, which runs on past the print, cut there. Returns it and how
+    far it was let down."""
     w = signal.width
     rows, _, _ = post(signal, whole=False)
     lengths = [cat.width for cat, _ in cats(w)]
     end = rows[0] + FIRST * w + sum(lengths) + GAP * w * (len(lengths) - 1)
     drop = max(0, round(signal.height - PHONE_FOOT * w - end))
     rgba = np.asarray(signal)
-    return Image.fromarray(np.concatenate([np.zeros((drop,) + rgba.shape[1:], rgba.dtype), rgba[: signal.height - drop]]), "RGBA")
+    return Image.fromarray(np.concatenate([np.zeros((drop,) + rgba.shape[1:], rgba.dtype), rgba[: signal.height - drop]]), "RGBA"), drop
 
 
-def lay_cats(signal, air, spread=False):
-    """Pastes the cats down the post of the signal, an RGBA image, under the sky air, a colour per row, and returns
+def lay_cats(signal, air, shade, spread=False):
+    """Pastes the cats down the post of the signal, an RGBA image, under the sky air, a colour per row, its shadows
+    turned by shade, and returns
     it: GAP apart down from the signal, each pasted over the post. A phone's taller print keeps the same gaps, its signal let
     down it so the cats reach its foot."""
     w = signal.width
@@ -190,20 +183,20 @@ def lay_cats(signal, air, spread=False):
         feet = np.array([np.cos(a) * d[0] + np.sin(a) * d[1], -np.sin(a) * d[0] + np.cos(a) * d[1]]) + np.array(cat.size) / 2
         centre = y + length / 2
         at = (round(edge(centre) - 0.05 * w - feet[0]), round(centre - feet[1]))
-        out.alpha_composite(daylight(cat, air[np.clip(at[1] + np.arange(cat.height), 0, len(air) - 1)]), dest=(max(at[0], 0), at[1]), source=(max(-at[0], 0), 0))
+        out.alpha_composite(daylight(cat, air[np.clip(at[1] + np.arange(cat.height), 0, len(air) - 1)], shade), dest=(max(at[0], 0), at[1]), source=(max(-at[0], 0), 0))
         y += length + gap
         if y > signal.height:
             break
     return out
 
 
-def daylight(cat, behind):
-    """Puts a cat in the signal's light: the sky's blue in its shadows, and the sky behind it wrapped round its edge.
-    behind is the sky's colour on each of its rows."""
+def daylight(cat, behind, shade):
+    """Puts a cat in the signal's light: the scene's light in its shadows, turned by shade, and the sky behind it
+    wrapped round its edge. behind is the sky's colour on each of its rows."""
     c = np.asarray(cat, dtype=np.float32) / 255
     rgb, a = c[..., :3], c[..., 3]
     lum = rgb.mean(axis=2, keepdims=True)
-    rgb = np.clip(rgb * (1 + (1 - lum) * SHADE), 0, 1)
+    rgb = np.clip(rgb * (1 + (1 - lum) * shade), 0, 1)
     wrap = (np.clip(ndimage.gaussian_filter(1 - a, 2.5) * 1.8, 0, 1) * a * 0.6)[..., None]
     rgb = rgb * (1 - wrap) + behind[:, None, :] * wrap
     return Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), "RGBA")
@@ -228,20 +221,24 @@ def screen(cover, angle, offset, rng, pitch=PITCH):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", default=os.path.join(HERE, "art", "signal.png"))
+    parser.add_argument("--scene", choices=list(scenes.SCENES), action="append")
     parser.add_argument("--proof")
     args = parser.parse_args()
 
     signal = Image.open(args.source).convert("RGBA")
-    for name, spread in (("signal", False), ("signal-phone", True)):
-        view = let_down(upright(signal, round(signal.width * PHONE_TALL))) if spread else signal
-        air = sky(view.height, view.width, SKY_LOW_PHONE if spread else SKY_LOW)
-        printed(view, air, spread, name, args.proof)
+    phone, drop = let_down(upright(signal, round(signal.width * PHONE_TALL)))
+    for scene in args.scene or scenes.SCENES:
+        # The phone's signal is let down its sheet, so its scene is painted from as far above the wide print's top.
+        for name, view, origin, spread in ((scene, signal, 0, False), (f"{scene}-phone", phone, -drop, True)):
+            backdrop, shade = scenes.paint(scene, view.height, view.width, origin)
+            printed(view, backdrop, shade, spread, name, args.proof)
+            print("printed", name, flush=True)
 
 
-def printed(signal, air, spread, name, proof):
-    image = np.asarray(lay_cats(signal, air, spread), dtype=np.float32) / 255
+def printed(signal, backdrop, shade, spread, name, proof):
+    image = np.asarray(lay_cats(signal, backdrop.mean(axis=1), shade, spread), dtype=np.float32) / 255
     alpha = image[..., 3:]
-    rgb = image[..., :3] * alpha + air[:, None, :] * (1 - alpha)
+    rgb = image[..., :3] * alpha + backdrop * (1 - alpha)
     # A press gains contrast and pushes colour: the dark paint goes deep and the lamps stay bright.
     rgb = np.clip((rgb - 0.5) * 1.12 + 0.5, 0, 1)
     grey = rgb.mean(axis=2, keepdims=True)
@@ -265,7 +262,8 @@ def printed(signal, air, spread, name, proof):
         os.makedirs(proof, exist_ok=True)
         out.save(os.path.join(proof, f"{name}-print.png"))
         return
-    out.save(os.path.join(ROOT, "public", "objects", f"{name}.avif"), quality=62, subsampling="4:4:4", speed=4)
+    os.makedirs(os.path.join(ROOT, "public", "objects", "signal"), exist_ok=True)
+    out.save(os.path.join(ROOT, "public", "objects", "signal", f"{name}.avif"), quality=62, subsampling="4:4:4", speed=4)
 
 
 main()

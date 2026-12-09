@@ -267,3 +267,6 @@ export type ResumeLetter = {
 
 /** Which folded phone strip's band grows into its page and back (src/components/fold.tsx), and how. */
 export type FoldKind = 'badge' | 'letter' | 'poster'
+
+/** The scene the spine's signal stands in, one for each part of the day (studio/signal/scenes.py). */
+export type Sky = 'dawn' | 'morning' | 'midday' | 'afternoon' | 'golden-hour' | 'sunset' | 'afterglow' | 'dusk' | 'night'
