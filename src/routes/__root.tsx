@@ -1,7 +1,8 @@
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from '@tanstack/react-router'
+import { useLayoutEffect, useRef } from 'react'
 
 import { ErrorPage, InStack } from '../components/error-page'
-import { Loader } from '../components/loader'
+import { Loader, cover } from '../components/loader'
 import { NotFound } from '../components/not-found'
 import { SiteShell } from '../components/site-shell'
 import { pages, site } from '../content'
@@ -14,6 +15,13 @@ const RootLayout = () => {
   const bare = useRouterState({
     select: (state) => state.matches.some((match) => match._notFound || match.status === 'error' || match.staticData.bare),
   })
+  // Coming into the stack from a bare page mounts every picture of it at once, without a load to put the loader up.
+  // A layout effect lays it over them before they are first painted.
+  const wasBare = useRef(bare)
+  useLayoutEffect(() => {
+    if (wasBare.current && !bare) cover()
+    wasBare.current = bare
+  }, [bare])
   if (bare) return <Outlet />
 
   return (
