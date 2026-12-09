@@ -20,10 +20,12 @@ down, so the dots' edges are soft as printed dots are and not stepped.
 
 Writes public/objects/signal/<scene>.avif for each scene: the inks on white paper, which the page multiplies onto the
 spine's own paper; and public/objects/signal/<scene>-phone.avif, the same with the post stood straight and run on
-down, for a phone, which shows the whole of it down its spine.
+down, for a phone, which shows the whole of it down its spine. Writes src/components/signal.json, how tall the phone's
+print is against its width and how far down it the signal's head stands, for the page to frame it by.
 """
 
 import argparse
+import json
 import os
 
 import numpy as np
@@ -80,10 +82,11 @@ GAP = 0.05  # between one cat and the next, as a share of the width
 PHONE_FOOT = 0.6
 # How many rows of the post's last whole stretch the phone print repeats down past where the render cuts the post off.
 POLE_REPEAT = 200
-# A phone's spine is about fourteen times as tall as the folded sheet on it is wide (14.0 on a 402 by 874 phone, 13.5
-# on a 390 by 844 one, 15.0 on a 430 by 932 one): its print is as tall as that, times its width, so the whole of the
-# signal's width shows down the spine and the post runs on down past the cats.
-PHONE_TALL = 14
+# A phone's spine is from about nine times as tall as the folded sheet on it is wide (a small phone under a browser's
+# toolbars) to seventeen (a small tablet standing up). Its print is as tall as the tallest of those, times its width,
+# so the whole of the signal's width shows down every one of them. The page sets the print's foot at the spine's foot
+# and cuts the sky over the signal, or, where that would cut the signal too, keeps the signal and cuts the foot.
+PHONE_TALL = 18
 # A phone's spine shows the print about 62 px wide, 186 device px on a phone's 3x screen: it is sent PHONE_SENT px wide,
 # about as many as it is shown, so the phone does not shrink the dots into moire, and its screen is ruled this much as
 # fine as a wide screen's, about 2.5 px a dot as sent, a fine texture under the colour rather than a coarse grain.
@@ -229,6 +232,11 @@ def main():
 
     signal = Image.open(args.source).convert("RGBA")
     phone, drop = let_down(upright(signal, round(signal.width * PHONE_TALL)))
+    # The page frames the phone's print by where the signal's head stands on it.
+    head = int(np.argmax((np.asarray(phone.getchannel("A")) > 128).any(axis=1)))
+    with open(os.path.join(ROOT, "src", "components", "signal.json"), "w") as out:
+        json.dump({"phone": {"tall": phone.height / phone.width, "head": round(head / phone.height, 4)}}, out)
+        out.write("\n")
     for scene in args.scene or scenes.SCENES:
         # The phone's signal is let down its sheet, so its scene is painted from as far above the wide print's top.
         for name, view, origin, spread in ((scene, signal, 0, False), (f"{scene}-phone", phone, -drop, True)):

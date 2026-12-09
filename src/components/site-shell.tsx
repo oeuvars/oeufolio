@@ -8,12 +8,14 @@ import { profile } from '../content'
 import type { FoldKind, NavItem, Sky, VersionSearch } from '../types'
 import { Art } from './art'
 import { Badge } from './badge'
+import { SIGNAL_FRAME } from './constants'
 import { Fold } from './fold'
 import { POSTER } from './house'
 import { Letter } from './letter'
 import { PosterPicture } from './poster'
 import { Desk } from './mat/desk'
 import { RESUME_ROW, Resume } from './resume'
+import signal from './signal.json'
 import tabcut from './tabcut.json'
 import { Ticket } from './ticket/ticket'
 import { useStackMetrics } from './use-stack-metrics'
@@ -901,6 +903,13 @@ export const SiteShell = ({ children, sky }: SiteShellProps) => {
   }
   // The stack as the pull has it, between where it lies and where it would with the pulled strip open.
   const pulled = pulling && stackWith(pulling.k)
+  // The signal's print as the spine shows it. A phone's print is taller than any phone's spine (studio/signal/print.py),
+  // so its foot is set at the spine's foot and a short spine loses the sky over the signal, until the signal's head would
+  // stand closer than SIGNAL_FRAME.HEADROOM widths to the top: from there the head stays and the foot runs off instead,
+  // so a very short spine loses its last cats and not the signal. A phone's stack runs the window's height (its width).
+  const printWidth = SHEET.edge * (spine / SHEET.width)
+  const printHeight = printWidth * signal.phone.tall
+  const printTop = Math.min(0, Math.max(metrics.width - printHeight, SIGNAL_FRAME.HEADROOM * printWidth - signal.phone.head * printHeight))
   const lerp = (from: number, to: number) => from + (to - from) * (pulling?.amount ?? 0)
 
   return (
@@ -942,11 +951,16 @@ export const SiteShell = ({ children, sky }: SiteShellProps) => {
               its lamps, standing in the scene for the visitor's time of day (studio/signal), multiplied onto the paper,
               so its folds and facets shade the ink. It runs out to the sheet's edge, and its post runs on down past the
               foot of the spine, so a short window cuts it there. */}
-          <Link to="/" aria-label={profile.handle} className="absolute inset-y-0 left-0" style={{ width: SHEET.edge * (spine / SHEET.width) }}>
+          <Link to="/" aria-label={profile.handle} className="absolute inset-y-0 left-0" style={{ width: printWidth }}>
             {/* A phone shows the whole post down its spine, so its print stands the post straight down it, the cats
-                down to its foot and sky over the signal. It is cut from the left, where the post is, not the right, where
-                there is only sky past the cats, and from the foot, so a short phone loses sky over the signal, not cats. */}
-            <img alt="" src={`/objects/signal/${sky}${mobile ? '-phone' : ''}.avif`} draggable={false} className={`size-full object-cover mix-blend-multiply ${mobile ? 'object-left-bottom' : 'object-top'}`} />
+                down to its foot and sky over the signal, framed by printTop. */}
+            <img
+              alt=""
+              src={`/objects/signal/${sky}${mobile ? '-phone' : ''}.avif`}
+              draggable={false}
+              className={`size-full object-cover mix-blend-multiply ${mobile ? '' : 'object-top'}`}
+              style={mobile ? { objectPosition: `left ${printTop}px` } : undefined}
+            />
           </Link>
           {/* The ink cracked and scratched off the paper along the folds. */}
           <div aria-hidden style={sheetLayer('spine-sheet-wear', spine / SHEET.width)} />
