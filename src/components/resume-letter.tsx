@@ -60,7 +60,7 @@ export const ResumeLetter = () => {
     <div className="typed-letter min-h-dvh px-0 py-0 sm:px-6 sm:py-10">
       <div className="mx-auto mb-4 hidden max-w-[52rem] sm:block">
         <Link to="/" className="typed-link text-[13px] text-[#6b6b6b]">
-          &larr; anurag.gg
+          &larr; Home
         </Link>
       </div>
 
@@ -93,7 +93,7 @@ export const ResumeLetter = () => {
         <div className="typed-ink">
         <h1 className="sr-only">Anurag Das, résumé</h1>
         <Link to="/" className="typed-link mb-6 inline-block text-[#6b6b6b] sm:hidden">
-          &larr; anurag.gg
+          &larr; Home
         </Link>
 
         <address className="not-italic">
