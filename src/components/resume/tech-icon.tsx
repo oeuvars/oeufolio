@@ -162,7 +162,7 @@ const GENERIC: Record<string, string> = {
   cryptography: 'key',
   typography: 'type',
   'low-latency back ends': 'zap',
-  'T3 Code': 'code',
+  Zeron: 'code',
   Algorithms: 'book',
   'Network Security': 'book',
   'Computer Networks': 'book',
