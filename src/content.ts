@@ -12,7 +12,7 @@ export const profile: Profile = {
   badge: {
     src: '/objects/badge.avif',
     backdrop: { color: '#e3d3c1' },
-    alt: 'An ID card in a clear vinyl holder on a steel ring. It reads The Performer, Drop 25, product-first engineer, Cybership. Name, Anurag Das. Occupation, Engineer. Likes, Art. The holder of this card is an official performer for me. 02-03X.',
+    alt: 'An ID card in a clear vinyl holder on a steel ring. It reads The Performer, Drop 25, software engineer at Cybership. Name, Anurag Das. Occupation, Engineer. Likes, Art. The holder of this card is an official performer for me. 02-03X.',
   },
   letter: {
     src: '/objects/letter.avif',

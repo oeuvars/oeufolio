@@ -395,7 +395,7 @@ TITLE_BOX = (186, 200, 560, 322)  # the part of the card it is printed in
 RULE_UP = 2.0
 DROP_RIGHT = 38.5  # the drop number is moved along to end where the rule does
 TYPE = (200.6, 10.22, 335.5, 353.5)  # the line under the title: middle of its first letter, pitch, top, bottom
-TITLE = "PRODUCT-FIRST ENGINEER"
+TITLE = "SOFTWARE ENGINEER AT"
 # Where each of its letters comes from. A number and two edges is a letter of the reference's own line,
 # SKIN-FIRST FOUNDATION: which one, counting from nought, and where it begins and ends. Its letters are
 # wider than their pitch and run into each other, so each is cut where it is clear of its neighbours.
@@ -413,7 +413,7 @@ FROM_LINE = {
 }
 # The rest come from the narrower type the card's labels are set in. It is the same face, and the line
 # under the title is that face drawn out to about half as wide again: so are these.
-FROM_LABELS = {"P": (480.0, 239, 488.6, 254), "C": (205.0, 688, 212.6, 702.4), "E": (222.6, 633, 229.7, 646)}
+FROM_LABELS = {"P": (480.0, 239, 488.6, 254), "C": (205.0, 688, 212.6, 702.4), "E": (222.6, 633, 229.7, 646), "A": (205.8, 633, 213.6, 646), "M": (213.6, 633, 221.8, 646)}
 STAMP = (794.0, 5.33, 3.15)  # the stamp's dots: top row, and the pitch down and across
 # The left column of each figure the reference stamped, 45-12H, and of the six places a figure goes.
 STRUCK = {"5": 457.6, "2": 509.4, "H": 528.4}
@@ -544,16 +544,18 @@ def printed(ref, shape):
 
     # The line under the title.
     first, pitch, top, bottom = TYPE
+    # Fewer letters than the reference's line, so each is drawn and spaced that much wider to reach the mark.
+    stretch = 21 / (len(TITLE) - 1)
     for i, letter in enumerate(TITLE):
-        middle = first + i * pitch
+        middle = first + i * pitch * stretch
         if letter == " ":
             continue
         if letter in FROM_LINE:
             source, x0, x1 = FROM_LINE[letter]
-            put(take(x0, top, x1, bottom), middle - (first + source * pitch - x0), top)
+            put(take(x0, top, x1, bottom, (x1 - x0) * stretch, bottom - top), middle - (first + source * pitch - x0) * stretch, top)
             continue
-        box = tight(*FROM_LABELS["C" if letter == "G" else letter])
-        wide = {"P": 10.4, "C": 10.6, "E": 9.8, "G": 10.8}[letter] + 1.4
+        box = tight(*FROM_LABELS[{"G": "C", "W": "M"}.get(letter, letter)])
+        wide = ({"C": 10.6, "E": 9.8, "G": 10.8, "A": 10.8, "W": 10.0}[letter] + 1.4) * stretch
         mark = np.clip(take(*box, wide, 16.4) * 1.3, 0, 1) ** 0.85
         if letter == "G":  # a C with a bar and a spur
             h, w = mark.shape
@@ -561,7 +563,9 @@ def printed(ref, shape):
             bar[round(0.5 * h) : round(0.5 * h) + round(2.0 * UP), round(0.52 * w) : w - round(1.5 * UP)] = 0.85
             bar[round(0.5 * h) : round(0.76 * h), w - round(4.0 * UP) : w - round(1.5 * UP)] = 0.85
             mark = np.maximum(mark, blurred(bar, 0.45 * UP))
-        put(mark, middle - wide / 2 + (0.5 if letter in "PE" else 0.0), 336.3)
+        if letter == "W":  # an M turned over, lighter: its four strokes close up when bolded as the rest are
+            mark = take(*box, wide, 16.4)[::-1, ::-1]
+        put(mark, middle - wide / 2 + (0.5 if letter == "E" else 0.0), 336.3)
 
     # The third label reads LIKES, a letter to each place SHADE's stood in: its own E and S, the I of OCCUPATION,
     # the K of SKIN drawn in to the labels' width, and an L that is the E without its upper bars.
