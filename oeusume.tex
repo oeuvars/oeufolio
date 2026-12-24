@@ -51,7 +51,7 @@
 \fancyfoot{}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
-\geometry{left=1.4cm, top=0.8cm, right=1.2cm, bottom=1cm}
+\geometry{left=1.4cm, top=0.6cm, right=1.2cm, bottom=0.5cm}
 % Adjust margins
 %\addtolength{\oddsidemargin}{-0.5in}
 %\addtolength{\evensidemargin}{-0.5in}
@@ -174,9 +174,10 @@
       {Product Engineer}{March 2025 - Present}
       \resumeItemListStart
     \item {Automation Rules engine, built solo from scratch (like Shopify Flow): 50 triggers, 16 condition operators incl. array ops, 7 actions. Zod-validated evaluation, 50,000+ runs a day across orders, inventory allocation and shipping.}
-    \item {Building Cybership Desktop, Electron packing-station app to replace PrintNode. Reverse-engineered most of 64 scale protocols from raw serial, USB HID and Bluetooth captures of proprietary scales. Capture tooling in the app: records request and response bytes at any serial setting, replays them through live decoders, sends evidence to support. No double prints: PostgreSQL row-lock claims, audited job state machine, fsynced on-device journal with torn-write repair, fail-closed.}
+    \item {Built Cybership Desktop (releasing soon), Electron packing-station app to replace PrintNode. Reverse-engineered most of 64 scale protocols from raw serial, USB HID and Bluetooth captures of proprietary scales. Capture tooling in the app: records request and response bytes at any serial setting, replays them through live decoders, sends evidence to support. No double prints: PostgreSQL row-lock claims, audited job state machine, fsynced on-device journal with torn-write repair, fail-closed.}
     \item {Production incidents blocking warehouses from shipping: first report to root cause to permanent fix, often same day. Repaired live data with customer teams, kept them informed, fed each failure back into the product.}
-    \item {Shipping Labels, end to end: EasyPost, USPS (OAuth2), BukuShip, ShipStation for FedEx, UPS, USPS, DHL, Canada Post; Mapbox geocoding. pdf-lib PDFs, Redis-cached rate shopping, webhooks with retries, batch jobs, 10,000+ labels a day.}
+    \item {Shipping Labels, end to end: EasyPost, USPS (OAuth2), BukuShip, ShipStation for FedEx, UPS, USPS, DHL, Canada Post; Mapbox geocoding. Direct GOFO integration. pdf-lib PDFs, Redis-cached rate shopping, webhooks with retries, batch jobs, 10,000+ labels a day.}
+    \item {Native eBay sales channel: OAuth, order and catalog sync, fulfillment push with retries, buyer cancellations.}
     \item {Daily multi-agent orchestration in T3 Code and Claude Code. Built agent skills: PR review agent checking branches against the review contract; Playwright agent recording video proof of fixes into PRs.}
     \resumeItemListEnd
     \resumeSubheading
