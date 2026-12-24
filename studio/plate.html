@@ -2,24 +2,15 @@
 <meta charset="utf-8" />
 <title>plate</title>
 <!--
-  The two lines under the title and the three rules, in the card's own places. Coordinates are the card's pixels
-  in the reference (415 x 655). studio/plate.mjs captures this into studio/assets/overlay.png: black is ink,
+  The three rules, in the card's own places. The words are not here: studio/badge.py sets those. Coordinates are
+  the card's pixels in the reference (415 x 655). studio/plate.mjs captures this into studio/assets/overlay.png: black is ink,
   white is bare card. studio/badge.py prints it onto the reference photograph where the old words were.
 -->
 <style>
-  @font-face {
-    font-family: 'Card';
-    src: url('assets/fonts/GeistMono%5Bwght%5D.ttf');
-    font-weight: 100 900;
-  }
   html, body { margin: 0; background: #fff; }
   svg { display: block; }
-  text { font-family: 'Card'; font-weight: 600; font-size: 16.5px; }
 </style>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 415 655" width="830" height="1310">
-  <text x="35" y="150">BUILT DIFFERENT. MOSTLY FROM</text>
-  <text x="35" y="167">STACK OVERFLOW &amp; “SUPERINTELLIGENCE”</text>
-
   <g stroke="#8a8a8a" stroke-width="1.3" stroke-dasharray="5.2 4.1">
     <line x1="35" y1="461" x2="393" y2="461" />
     <line x1="35" y1="516.7" x2="393" y2="516.7" />

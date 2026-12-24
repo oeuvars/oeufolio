@@ -22,8 +22,9 @@ vinyl and the card are the photograph's and not a likeness of them. Three things
   the stamp's own grid of dots, and a few capitals drawn with the marker's width of pen.
 - The title alone is not the reference's. It is set in Instrument Serif and printed as old letterpress is
   (see letterpress).
-- The two lines under the title, and the three rules, come from studio/assets/overlay.png, which
-  studio/plate.mjs captures from studio/plate.html.
+- The two lines under the title are set in Arimo and printed as unevenly as the reference's own line was
+  (see inkjet).
+- The three rules come from studio/assets/overlay.png, which studio/plate.mjs captures from studio/plate.html.
 
 Writes public/objects/badge.avif at twice the reference's size, with HEAD more of it on top for the ring. studio/badge_model.py is the earlier
 Blender model of the same badge; the page does not use it. Also writes a hash of the picture into
@@ -396,6 +397,13 @@ TITLE_TRACK = -3.0  # the letters are set this much closer, so they run into eac
 TITLE_LEAD = 1.16  # baseline to baseline, in capitals
 TITLE_BOX = (186, 200, 560, 322)  # the part of the card it is printed in
 RULE_UP = 2.0
+# The two lines under the title: their left edge and baselines, the width of one letter's place, and the height of
+# a capital. The face's letters are wider than their places, so they run into each other as the reference's do.
+LINES = ("BUILT DIFFERENT. MOSTLY FROM", "STACK OVERFLOW & “SUPERINTELLIGENCE”")
+LINES_FACE = os.path.join(HERE, "assets", "fonts", "Arimo[wght].ttf")
+LINES_AT = (195.0, (345.8, 362.4), 9.93, 12.2)
+LINES_BOX = (186, 328, 566, 367)
+LINES_SEED = 7  # which of all the uneven ways it could have come out
 DROP_RIGHT = 38.5  # the drop number is moved along to end where the rule does
 NAME_E = (222.6, 633, 229.7, 646)  # the E of NAME
 SKIN_K = (205.9, 335.5, 215.9, 353.5)  # the K of SKIN, in the reference's line under the title
@@ -498,6 +506,67 @@ def letterpress():
     return np.clip(blurred(small, 0.3 * UP), 0, 1)
 
 
+def inkjet():
+    """The two lines under the title as ink, 0 for bare card to 1 for black, over LINES_BOX at the output's size.
+
+    They are printed as the reference's own line is, by a cheap printer drawn out sideways, and no two letters come
+    out alike: each is struck on its own, a little wider or narrower than the last, off its place and off its
+    line, with more ink or less, darker down one side than the other, and crept further or not so far into the
+    card. Where two of them collide the ink is laid twice."""
+    fine = 4
+    px = UP * fine
+    x0, y0, x1, y1 = LINES_BOX
+    cols, rows = (x1 - x0) * px, (y1 - y0) * px
+    rng = np.random.default_rng(LINES_SEED)
+    left, baselines, pitch, cap = LINES_AT
+    face = ImageFont.truetype(LINES_FACE, 200)
+    face.set_variation_by_axes([400])
+    top, bottom = face.getbbox("H", anchor="ls")[1], 0
+    scale = cap * px / (bottom - top)
+    room = 5 * px  # round a letter, for its ink to creep into
+    bare = np.ones((rows, cols))
+
+    def wander(count, amount, reach):
+        """A slow drift from letter to letter."""
+        drift = ndimage.gaussian_filter1d(rng.standard_normal(count + 40), reach)[20:-20]
+        return amount * drift / max(drift.std(), 1e-6)
+
+    for line, base in zip(LINES, baselines):
+        sag, fed = wander(len(line), 0.28, 3.0), wander(len(line), 0.09, 2.2)
+        for i, letter in enumerate(line):
+            if letter == " ":
+                continue
+            bx0, by0, bx1, by1 = face.getbbox(letter, anchor="ls")
+            w = (bx1 - bx0) * scale * rng.uniform(0.88, 1.06)
+            w = max(8, round(min(w, 12.0 * px * rng.uniform(0.94, 1.04))))
+            h = max(8, round((by1 - by0) * scale * rng.uniform(0.96, 1.05)))
+            glyph = Image.new("L", (bx1 - bx0, by1 - by0), 0)
+            ImageDraw.Draw(glyph).text((-bx0, -by0), letter, font=face, fill=255, anchor="ls")
+            tile = np.pad(np.asarray(glyph.resize((w, h), Image.Resampling.LANCZOS), dtype=np.float64) / 255, room)
+            tile = ndimage.rotate(tile, rng.normal(0, 0.9), reshape=False, order=1)
+            # A stem is drawn out sideways and a bar is not, by more on one letter than the next.
+            tile = ndimage.maximum_filter1d(tile, max(1, round(rng.uniform(0.25, 1.05) * px)), axis=1)
+            tile = ndimage.gaussian_filter(tile, (rng.uniform(0.42, 0.62) * px, rng.uniform(0.48, 0.85) * px))
+            # Ink: how much this letter took, which side of it took more, and blotches within its strokes.
+            v, u = np.mgrid[-1 : 1 : tile.shape[0] * 1j, -1 : 1 : tile.shape[1] * 1j]
+            turn = rng.normal(0, 0.7) + (np.pi if rng.random() < 0.4 else 0)
+            blotch = ndimage.gaussian_filter(rng.standard_normal(tile.shape), 1.3 * px)
+            took = rng.uniform(1.08, 1.5) + fed[i] - rng.uniform(0.25, 0.8) * (u * math.cos(turn) + v * math.sin(turn))
+            tile = np.clip(tile * np.clip(took + 0.16 * blotch / blotch.std(), 0.3, 1.7), 0, 1)
+            x = (left + (i + 0.5) * pitch - x0 + rng.normal(0, 0.42)) * px - w / 2 - room
+            y = (base - y0 + sag[i] + rng.normal(0, 0.16)) * px + by1 * scale - h - room
+            r, c = round(y), round(x)
+            ys, xs = slice(max(r, 0), min(r + tile.shape[0], rows)), slice(max(c, 0), min(c + tile.shape[1], cols))
+            bare[ys, xs] *= 1 - tile[ys.start - r : ys.stop - r, xs.start - c : xs.stop - c]
+
+    small = (1 - bare).reshape(rows // fine, fine, cols // fine, fine).mean(axis=(1, 3))
+    # The card's grain shows through the ink, and a faint speckle of ink lies on the card round the words.
+    grain = blurred(rng.standard_normal(small.shape), 0.6 * UP)
+    grain /= grain.std()
+    near = np.clip(blurred(small, 2.4 * UP) * 3, 0, 1)
+    return np.clip(small * (1 - 0.06 * np.abs(grain)) + 0.04 * near * np.clip(grain - 0.4, 0, 2) * (1 - small), 0, 1)
+
+
 def printed(ref, shape):
     """The reference's printed letters in their new places, as ink at the output's size."""
     lum = ref.mean(axis=-1)
@@ -526,6 +595,7 @@ def printed(ref, shape):
     # The title, in its own face, and the reference's rule under it.
     put(letterpress(), TITLE_BOX[0], TITLE_BOX[1])
     put(take(190, 323.5, 556, 328.6), 190, 323.5 - RULE_UP)
+    put(inkjet(), LINES_BOX[0], LINES_BOX[1])
 
     # The third label reads LIKES, a letter to each place SHADE's stood in: its own E and S, the I of OCCUPATION,
     # the K of SKIN drawn in to the labels' width, and an L that is the E without its upper bars.
