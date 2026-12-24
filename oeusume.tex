@@ -173,34 +173,34 @@
       {\href{https://cybership.io}{\underline{Cybership}}}{Remote}
       {Product Engineer}{March 2025 - Present}
       \resumeItemListStart
-    \item {Automation Rules engine, built solo from scratch (like Shopify Flow): 50 triggers, 16 condition operators incl. array ops, 7 actions. Zod-validated evaluation, 50,000+ runs a day across orders, inventory allocation and shipping.}
-    \item {Built Cybership Desktop (releasing soon), Electron packing-station app to replace PrintNode. Reverse-engineered most of 64 scale protocols from raw serial, USB HID and Bluetooth captures of proprietary scales. Capture tooling in the app: records request and response bytes at any serial setting, replays them through live decoders, sends evidence to support. No double prints: PostgreSQL row-lock claims, audited job state machine, fsynced on-device journal with torn-write repair, fail-closed.}
-    \item {Production incidents blocking warehouses from shipping: first report to root cause to permanent fix, often same day. Repaired live data with customer teams, kept them informed, fed each failure back into the product.}
-    \item {Shipping Labels, end to end: EasyPost, USPS (OAuth2), BukuShip, ShipStation for FedEx, UPS, USPS, DHL, Canada Post; Mapbox geocoding. Direct GOFO integration. pdf-lib PDFs, Redis-cached rate shopping, webhooks with retries, batch jobs, 10,000+ labels a day.}
-    \item {Native eBay sales channel: OAuth, order and catalog sync, fulfillment push with retries, buyer cancellations.}
-    \item {Daily multi-agent orchestration in Zeron and Claude Code. Built agent skills: PR review agent checking branches against the review contract; Playwright agent recording video proof of fixes into PRs.}
+    \item {Automation Rules engine, built solo from scratch (like Shopify Flow) with 50 triggers, 16 condition operators incl. array ops and 7 actions. Zod-validated evaluation, 50,000+ runs a day across orders, inventory allocation and shipping.}
+    \item {Built Cybership Desktop (releasing soon), Electron packing-station app to replace PrintNode. Reverse-engineered most of 64 scale protocols from raw serial, USB HID and Bluetooth captures of proprietary scales. Capture tooling in the app records request and response bytes at any serial setting, replays them through live decoders, sends evidence to support. No double prints, through PostgreSQL row-lock claims, an audited job state machine and a fail-closed, fsynced on-device journal with torn-write repair.}
+    \item {Production incidents blocking warehouses from shipping, taken from first report to root cause to permanent fix, often same day. Repaired live data with customer teams, kept them informed, fed each failure back into the product.}
+    \item {Shipping labels end to end across EasyPost, USPS (OAuth2), BukuShip, ShipStation for FedEx, UPS, USPS, DHL, Canada Post; Mapbox geocoding. Direct GOFO integration. pdf-lib PDFs, Redis-cached rate shopping, webhooks with retries, batch jobs, 10,000+ labels a day.}
+    \item {Native eBay sales channel with OAuth, order and catalog sync, fulfillment push with retries, buyer cancellations.}
+    \item {Daily multi-agent orchestration in Zeron and Claude Code. Built agent skills, including a PR review agent that checks branches against the review contract and a Playwright agent that records video proof of fixes into PRs.}
     \resumeItemListEnd
     \resumeSubheading
       {\href{https://nahar.om}{\underline{Nahar OM}}}{Chennai, India}
       {Full Stack Engineer}{June 2024 - March 2025}
       \resumeItemListStart
-    \item {Secondary Trading: led team of 3, built whole Django REST backend. Investors trade fractional loan units at fixed price or by bid. OTP and JWT sign-in, Surepass KYC, wallets with audited transaction log, unit ownership across resales, bidding in DB transactions, eMudhra contracts, repayment rule engine, buy-back bot, TDS reports.}
-    \item {XIRR engine for 4 repayment structures; solves target XIRR back to price with Brent's method. Ethyx (invoice discounting): built the ledger, reconciled against Boost Money account-aggregator bank statements.}
-    \item {Altern8: frontend and design, construction lending released in tranches. Resumable onboarding: bank statements (Boost Money), PAN (Signzy), tax returns (Scoreme), RootFi connect for Tally, Zoho, QuickBooks. Budget and timeline uploads into editable tables and Gantt chart. Admin panel approving borrowers, projects, tranches with per-tranche rules. Docker image 2.2~GB to 178~MB.}
-    \item {Pitched both to investors internationally: loans split into tradable units, two-way XIRR calculator, bid accepted and e-signed, borrower onboarded to tranche approval.}
+    \item {Led a team of 3 on Secondary Trading and built its whole Django REST backend. Investors trade fractional loan units at fixed price or by bid. OTP and JWT sign-in, Surepass KYC, wallets with audited transaction log, unit ownership across resales, bidding in DB transactions, eMudhra contracts, repayment rule engine, buy-back bot, TDS reports.}
+    \item {XIRR engine for 4 repayment structures; solves target XIRR back to price with Brent's method. For Ethyx (invoice discounting), built the ledger and reconciled it against Boost Money account-aggregator bank statements.}
+    \item {Frontend and design for Altern8, construction lending released in tranches. Resumable onboarding for bank statements (Boost Money), PAN (Signzy), tax returns (Scoreme), RootFi connect for Tally, Zoho, QuickBooks. Budget and timeline uploads into editable tables and Gantt chart. Admin panel approving borrowers, projects, tranches with per-tranche rules. Docker image 2.2~GB to 178~MB.}
+    \item {Pitched both to investors internationally, showing loans split into tradable units, two-way XIRR calculator, bid accepted and e-signed, borrower onboarded to tranche approval.}
     \resumeItemListEnd
     \resumeSubheading
       {\href{https://propersku.com}{\underline{ProperSKU}}}{Remote}
       {Product Engineer}{December 2023 - June 2024}
       \resumeItemListStart
-    \item {Founding engineer; built Shopify inventory-forecasting app for stores and their warehouses across frontend and backend (Next.js, TypeScript, GraphQL, Redis, BullMQ). Wrote the custom auth and multi-tenant permission system: invite-only sign-up cascading across 5 roles (admin, warehouse managers, warehouse users, store owners, store users), role fixed by invite, menus and data scoped per warehouse or store. In-app onboarding, menu locked till done: account, card billing (Visa, Mastercard, Amex), Shopify connect by domain, team invites.}
-    \item {Reads Shopify orders, line items, products, variants, inventory per location (available, on hand, committed, backordered). Current and historical sales charts by product and SKU with time-range comparisons. Purchase order recommendations: per-variant minimum order quantities for 3, 6, 12 months. Warehouse view of every store with connection status and SKU count; per-account billing and user management.}
+    \item {Founding engineer; built Shopify inventory-forecasting app for stores and their warehouses across frontend and backend (Next.js, TypeScript, GraphQL, Redis, BullMQ). Wrote the custom auth and multi-tenant permission system, with invite-only sign-up cascading across 5 roles (admin, warehouse managers, warehouse users, store owners, store users), role fixed by invite, menus and data scoped per warehouse or store. In-app onboarding, menu locked till done, covering account, card billing (Visa, Mastercard, Amex), Shopify connect by domain, team invites.}
+    \item {Reads Shopify orders, line items, products, variants, inventory per location (available, on hand, committed, backordered). Current and historical sales charts by product and SKU with time-range comparisons. Purchase order recommendations with per-variant minimum order quantities for 3, 6, 12 months. Warehouse view of every store with connection status and SKU count; per-account billing and user management.}
     \resumeItemListEnd
     \resumeSubheading
       {\href{https://dataverseindia.com}{\underline{DataVerse India}}}{Kolkata, India}
       {Software Engineer}{December 2022 - December 2023}
       \resumeItemListStart
-    \item {Custom CMS websites from scratch for GenieBaazar and Penn State University: Next.js, SolidStart, Express, Hono. Technical point of contact; hosted on AWS and Hostinger.}
+    \item {Custom CMS websites from scratch for GenieBaazar and Penn State University in Next.js, SolidStart, Express, Hono. Technical point of contact; hosted on AWS and Hostinger.}
     \resumeItemListEnd
   \resumeSubHeadingListEnd
 \vspace{-5.5mm}
@@ -209,11 +209,11 @@
 \section{\textbf{Skills}}
  \begin{itemize}[leftmargin=0.05in, label={}]
     \small{\item{
-     \textbf{Languages}{: TypeScript, JavaScript, Python, Go, Swift, SQL } \\
-     \textbf{Frameworks}{: Next.js, React, Node.js, Express.js, Hono, Django, SolidStart, Electron, AppKit, SwiftUI } \\
-     \textbf{Cloud/Databases}{: PostgreSQL, MySQL, Redis, ClickHouse, AWS (RDS, S3, EC2, Lambda), Railway } \\
-     \textbf{AI Engineering}{: Multi-Agent Orchestration, Claude Code, Zeron, Codex, Agent Skills, MCP } \\
-     \textbf{Practices}{: REST APIs, GraphQL, BullMQ, Webhooks, OAuth2, Zod, Docker, CI/CD, Production Incident Response } \\
+     \textbf{Languages}{\enspace TypeScript, JavaScript, Python, Go, Swift, SQL } \\
+     \textbf{Frameworks}{\enspace Next.js, React, Node.js, Express.js, Hono, Django, SolidStart, Electron, AppKit, SwiftUI } \\
+     \textbf{Cloud/Databases}{\enspace PostgreSQL, MySQL, Redis, ClickHouse, AWS (RDS, S3, EC2, Lambda), Railway } \\
+     \textbf{AI Engineering}{\enspace Multi-Agent Orchestration, Claude Code, Zeron, Codex, Agent Skills, MCP } \\
+     \textbf{Practices}{\enspace REST APIs, GraphQL, BullMQ, Webhooks, OAuth2, Zod, Docker, CI/CD, Production Incident Response } \\
     }}
  \end{itemize}
  \vspace{-16pt}
@@ -222,7 +222,7 @@
 \section{\textbf{Education}}
   \resumeSubHeadingListStart
     \resumeSubheading
-      {Bachelor of Technology in Electronics and Communication}{CGPA: 8.21}
+      {Bachelor of Technology in Electronics and Communication}{CGPA 8.21}
       {Heritage Institute of Technology, Kolkata}{}
   \resumeSubHeadingListEnd
 

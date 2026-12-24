@@ -16,7 +16,7 @@ export const profile: Profile = {
   },
   letter: {
     src: '/objects/letter.avif',
-    alt: "A handwritten letter, dated Oct 2026, too late. Hello younger me, I know what you're like, so I know you'll call all of this stupid. I'm telling you anyway. You pick up an electric guitar and you don't put it down. You learn to shave slowly, the old way, and it ends up being the part of the morning that is yours. You give your heart to Arsenal, which is a stupid thing to do with a heart. And the cats. You think you are not a cat person. Then Dilly falls asleep on top of your keyboard and it's wraps. It isn't impressive, any of it, and I wouldn't trade it. Take your time getting here. Cheers, Anurag. Drawn between the lines: an amplifier and a PRS Silver Sky, noted loud, preferably. A lathered face in a mirror saying stretch and go with the grain, beside a shelf holding a Merkur razor, a tub of Proraso and a bottle of Clubman, while a younger onlooker says how relaxing! Someone holding a scarf up at a football match on television, shouting Özil, and the onlooker saying golly! Dilly, white with a ginger cap and tail, asleep on a MacBook's keyboard after typing a line of k's. And me on a bench, pressing 225 lbs: damn, light work.",
+    alt: "A handwritten letter, dated Oct 2026, too late. Hello younger me, I know what you're like, so I know you'll call all of this stupid. I'm telling you anyway. You pick up an electric guitar and you don't put it down. You learn to shave slowly, the old way, and it ends up being the part of the morning that is yours. You give your heart to Arsenal, which is a stupid thing to do with a heart. And the cats. You think you are not a cat person. Then Dilly falls asleep on top of your keyboard and it's wraps. It isn't impressive, any of it, and I wouldn't trade it. Take your time getting here. Cheers, Anurag. Drawn between the lines: an amplifier and a PRS Silver Sky, noted loud, preferably. A lathered face in a mirror saying stretch and go with the grain, beside a shelf holding a Merkur razor, a tub of Proraso and a bottle of Clubman, while a younger onlooker says how relaxing! Someone holding a scarf up at a football match on television, shouting Özil, and the onlooker saying golly! Dilly, white with a ginger cap and tail, asleep on a MacBook's keyboard after typing a line of k's. And me on a bench, pressing 225 lbs, damn, light work.",
   },
   resume: {
     href: '/oeusume.pdf',
@@ -71,19 +71,19 @@ export const pages: Record<PageId, PageMeta> = {
   letter: {
     path: '/letter',
     title: 'Likes | Anurag Das',
-    description: 'A letter to my younger self about what I ended up loving: an electric guitar, shaving the slow way, Arsenal, and a cat called Dilly.',
+    description: 'A letter to my younger self about what I ended up loving, an electric guitar, shaving the slow way, Arsenal, and a cat called Dilly.',
     preview: { src: '/og/letter.jpg', alt: 'A handwritten letter to my younger self, with drawings between the lines.' },
   },
   work: {
     path: '/work',
     title: 'Work | Anurag Das',
-    description: "Where I've worked, made into a film poster: Cybership since March 2025, and Ekarth Ventures and ProperSKU before that.",
+    description: "Where I've worked, made into a film poster. Cybership since March 2025, and Ekarth Ventures and ProperSKU before that.",
     preview: { src: '/og/work.jpg', alt: 'A film poster called Human Experience, laid over the lit windows of an apartment block at night.' },
   },
   desk: {
     path: '/desk',
     title: 'Extras | Anurag Das',
-    description: 'My desk and what I keep on it: my playlist Two x 3 on a record, a tape recorder, car keys, an Arsenal ticket, and a razor with its Proraso.',
+    description: 'My desk and what I keep on it, my playlist Two x 3 on a record, a tape recorder, car keys, an Arsenal ticket, and a razor with its Proraso.',
     preview: { src: '/og/desk.jpg', alt: 'A green cutting mat under a lamp, with a record, a tape recorder, keys, an Arsenal ticket and a razor on it.' },
   },
   contact: {
@@ -95,7 +95,7 @@ export const pages: Record<PageId, PageMeta> = {
   resume: {
     path: '/resume',
     title: 'Résumé | Anurag Das',
-    description: 'My résumé, typed as a letter: Cybership since March 2025, and Nahar OM, ProperSKU and DataVerse India before that.',
+    description: 'My résumé, typed as a letter. Cybership since March 2025, and Nahar OM, ProperSKU and DataVerse India before that.',
     preview: { src: '/og/resume.jpg', alt: 'The top of my résumé, with Anurag Das set wide across it.' },
   },
 }
