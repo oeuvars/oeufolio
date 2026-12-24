@@ -2,39 +2,27 @@
 <meta charset="utf-8" />
 <title>plate</title>
 <!--
-  The mark beside the line under the title, and the three rules, in the card's own places.
-  The words are not here: studio/badge.py sets those from the reference's own letters.
-  Coordinates are the card's pixels in the reference (415 x 655). Captured at 830 x 1310 CSS pixels,
-  2x, into studio/assets/overlay.png: black is ink, white is bare card. studio/badge.py prints it
-  onto the reference photograph where the old words were.
+  The two lines under the title and the three rules, in the card's own places. Coordinates are the card's pixels
+  in the reference (415 x 655). studio/plate.mjs captures this into studio/assets/overlay.png: black is ink,
+  white is bare card. studio/badge.py prints it onto the reference photograph where the old words were.
 -->
 <style>
+  @font-face {
+    font-family: 'Card';
+    src: url('assets/fonts/GeistMono%5Bwght%5D.ttf');
+    font-weight: 100 900;
+  }
   html, body { margin: 0; background: #fff; }
   svg { display: block; }
-  .bold { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; }
+  text { font-family: 'Card'; font-weight: 600; font-size: 16.5px; }
 </style>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 415 655" width="830" height="1310">
-  <defs>
-    <filter id="scribble" x="-10%" y="-30%" width="120%" height="160%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.09 0.22" numOctaves="3" seed="11" result="n" />
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" />
-    </filter>
-  </defs>
-
-
-  <g filter="url(#scribble)">
-    <rect x="275" y="141.5" width="66" height="18.5" rx="3" fill="#000" />
-    <rect x="268" y="150" width="14" height="6" fill="#000" />
-    <rect x="334" y="152" width="13" height="5" fill="#000" />
-    <rect x="300" y="138" width="22" height="6" fill="#000" />
-  </g>
-  <text class="bold" x="279" y="156.4" font-size="20.5" fill="#fff">cyber</text>
-  <text class="bold" x="349" y="156.7" font-size="20.5" fill="#000">ship</text>
+  <text x="35" y="150">BUILT DIFFERENT. MOSTLY FROM</text>
+  <text x="35" y="167">STACK OVERFLOW &amp; “SUPERINTELLIGENCE”</text>
 
   <g stroke="#8a8a8a" stroke-width="1.3" stroke-dasharray="5.2 4.1">
     <line x1="35" y1="461" x2="393" y2="461" />
     <line x1="35" y1="516.7" x2="393" y2="516.7" />
     <line x1="35" y1="572.7" x2="393" y2="572.7" />
   </g>
-
 </svg>

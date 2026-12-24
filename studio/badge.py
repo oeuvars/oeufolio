@@ -22,8 +22,8 @@ vinyl and the card are the photograph's and not a likeness of them. Three things
   the stamp's own grid of dots, and a few capitals drawn with the marker's width of pen.
 - The title alone is not the reference's. It is set in Instrument Serif and printed as old letterpress is
   (see letterpress).
-- The mark beside the line under the title, and the three rules, come from studio/assets/overlay.png,
-  a capture of studio/plate.html.
+- The two lines under the title, and the three rules, come from studio/assets/overlay.png, which
+  studio/plate.mjs captures from studio/plate.html.
 
 Writes public/objects/badge.avif at twice the reference's size, with HEAD more of it on top for the ring. studio/badge_model.py is the earlier
 Blender model of the same badge; the page does not use it.
@@ -60,7 +60,7 @@ REWRITTEN = (
     (188, 258.5, 558, 322),
     (188, 321, 558, 333),  # the rule under it
     (452, 236, 556, 258),  # the drop number, and where it moves to
-    (186, 331, 560, 362),  # the line under the title
+    (186, 328, 566, 367),  # the lines under the title
     (320.5, 804.2, 380, 815.5),  # the end of the small print
     (434, 788, 474, 832),  # the stamp, either side of its dash
     (486, 788, 547, 832),
@@ -394,26 +394,8 @@ TITLE_LEAD = 1.16  # baseline to baseline, in capitals
 TITLE_BOX = (186, 200, 560, 322)  # the part of the card it is printed in
 RULE_UP = 2.0
 DROP_RIGHT = 38.5  # the drop number is moved along to end where the rule does
-TYPE = (200.6, 10.22, 335.5, 353.5)  # the line under the title: middle of its first letter, pitch, top, bottom
-TITLE = "SOFTWARE ENGINEER AT"
-# Where each of its letters comes from. A number and two edges is a letter of the reference's own line,
-# SKIN-FIRST FOUNDATION: which one, counting from nought, and where it begins and ends. Its letters are
-# wider than their pitch and run into each other, so each is cut where it is clear of its neighbours.
-FROM_LINE = {
-    "R": (7, 266.2, 277.9),
-    "O": (19, 387.4, 399.7),
-    "D": (15, 349.6, 359.9),
-    "U": (13, 328.4, 338.9),
-    "T": (9, 287.7, 299.6),
-    "N": (3, 225.0, 237.8),
-    "I": (6, 258.8, 265.2),
-    "-": (4, 238.2, 245.0),
-    "F": (5, 246.2, 257.0),
-    "S": (8, 277.9, 287.7),
-}
-# The rest come from the narrower type the card's labels are set in. It is the same face, and the line
-# under the title is that face drawn out to about half as wide again: so are these.
-FROM_LABELS = {"P": (480.0, 239, 488.6, 254), "C": (205.0, 688, 212.6, 702.4), "E": (222.6, 633, 229.7, 646), "A": (205.8, 633, 213.6, 646), "M": (213.6, 633, 221.8, 646)}
+NAME_E = (222.6, 633, 229.7, 646)  # the E of NAME
+SKIN_K = (205.9, 335.5, 215.9, 353.5)  # the K of SKIN, in the reference's line under the title
 STAMP = (794.0, 5.33, 3.15)  # the stamp's dots: top row, and the pitch down and across
 # The left column of each figure the reference stamped, 45-12H, and of the six places a figure goes.
 STRUCK = {"5": 457.6, "2": 509.4, "H": 528.4}
@@ -542,31 +524,6 @@ def printed(ref, shape):
     put(letterpress(), TITLE_BOX[0], TITLE_BOX[1])
     put(take(190, 323.5, 556, 328.6), 190, 323.5 - RULE_UP)
 
-    # The line under the title.
-    first, pitch, top, bottom = TYPE
-    # Fewer letters than the reference's line, so each is drawn and spaced that much wider to reach the mark.
-    stretch = 21 / (len(TITLE) - 1)
-    for i, letter in enumerate(TITLE):
-        middle = first + i * pitch * stretch
-        if letter == " ":
-            continue
-        if letter in FROM_LINE:
-            source, x0, x1 = FROM_LINE[letter]
-            put(take(x0, top, x1, bottom, (x1 - x0) * stretch, bottom - top), middle - (first + source * pitch - x0) * stretch, top)
-            continue
-        box = tight(*FROM_LABELS[{"G": "C", "W": "M"}.get(letter, letter)])
-        wide = ({"C": 10.6, "E": 9.8, "G": 10.8, "A": 10.8, "W": 10.0}[letter] + 1.4) * stretch
-        mark = np.clip(take(*box, wide, 16.4) * 1.3, 0, 1) ** 0.85
-        if letter == "G":  # a C with a bar and a spur
-            h, w = mark.shape
-            bar = np.zeros_like(mark)
-            bar[round(0.5 * h) : round(0.5 * h) + round(2.0 * UP), round(0.52 * w) : w - round(1.5 * UP)] = 0.85
-            bar[round(0.5 * h) : round(0.76 * h), w - round(4.0 * UP) : w - round(1.5 * UP)] = 0.85
-            mark = np.maximum(mark, blurred(bar, 0.45 * UP))
-        if letter == "W":  # an M turned over, lighter: its four strokes close up when bolded as the rest are
-            mark = take(*box, wide, 16.4)[::-1, ::-1]
-        put(mark, middle - wide / 2 + (0.5 if letter == "E" else 0.0), 336.3)
-
     # The third label reads LIKES, a letter to each place SHADE's stood in: its own E and S, the I of OCCUPATION,
     # the K of SKIN drawn in to the labels' width, and an L that is the E without its upper bars.
     e = take(229.3, 744.2, 236.1, 758.8)
@@ -574,14 +531,14 @@ def printed(ref, shape):
     ell[: -round(3.2 * UP), round(2.9 * UP) :] = 0
     put(ell, 197.7, 744.2)
     put(take(255.3, 688.2, 258.9, 702.8), 207.7, 744.2)
-    put(np.clip(take(*tight(205.9, 335.5, 215.9, 353.5), 8.0, 14.4), 0, 1), 213.2, 744.2)
+    put(np.clip(take(*tight(*SKIN_K), 8.0, 14.4), 0, 1), 213.2, 744.2)
     put(e, 221.5, 744.2)
     put(take(197.3, 744.2, 205.1, 758.8), 229.4, 744.2)
 
     # The drop number's 5: the top of an E on the bottom of the 3 it replaces.
     three = tight(505.0, 239, 513.4, 255)
     w, h = three[2] - three[0], three[3] - three[1]
-    lower, upper = take(*three), take(*tight(*FROM_LABELS["E"]), w, h)
+    lower, upper = take(*three), take(*tight(*NAME_E), w, h)
     rows = np.arange(lower.shape[0])[:, None] / lower.shape[0]
     put(np.maximum(upper * (rows < 0.55), lower * (rows > 0.45)), three[0] + DROP_RIGHT, three[1])
     put(take(454, 237, 504.6, 257), 454 + DROP_RIGHT, 237)
