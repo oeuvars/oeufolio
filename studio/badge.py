@@ -26,9 +26,12 @@ vinyl and the card are the photograph's and not a likeness of them. Three things
   studio/plate.mjs captures from studio/plate.html.
 
 Writes public/objects/badge.avif at twice the reference's size, with HEAD more of it on top for the ring. studio/badge_model.py is the earlier
-Blender model of the same badge; the page does not use it.
+Blender model of the same badge; the page does not use it. Also writes a hash of the picture into
+src/components/badge.json, which the page asks for it by.
 """
 
+import hashlib
+import json
 import math
 import os
 
@@ -697,6 +700,11 @@ def main():
     target = os.path.join(ROOT, "public", "objects", "badge.avif")
     Image.fromarray((out * 255 + 0.5).astype(np.uint8), mode="RGBA").save(target, quality=95, subsampling="4:4:4", speed=2)
     print(f"badge {out.shape[1]}x{out.shape[0]} {os.path.getsize(target) / 1e3:.0f} kB")
+    # The picture keeps its name across deploys and a browser keeps it for an hour or more, so the page asks for it by
+    # its hash, and shows a new card on the next load.
+    with open(target, "rb") as made, open(os.path.join(ROOT, "src", "components", "badge.json"), "w") as stamp:
+        json.dump({"version": hashlib.sha256(made.read()).hexdigest()[:10]}, stamp)
+        stamp.write("\n")
 
 
 main()

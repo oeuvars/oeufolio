@@ -1,3 +1,4 @@
+import card from './components/badge.json'
 import type { Cv, PageId, PageMeta, Profile, ResumeLetter, Site } from './types'
 
 export const profile: Profile = {
@@ -10,7 +11,7 @@ export const profile: Profile = {
     { to: '/contact', label: 'Contact' },
   ],
   badge: {
-    src: '/objects/badge.avif',
+    src: `/objects/badge.avif?v=${card.version}`,
     backdrop: { color: '#e3d3c1' },
     alt: 'An ID card in a clear vinyl holder on a steel ring. It reads The Performer, Drop 25, Built different. Mostly from stack overflow & “superintelligence”. Name, Anurag Das. Occupation, Engineer. Likes, Art. The holder of this card is an official performer for me. 02-03X.',
   },
