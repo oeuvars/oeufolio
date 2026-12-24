@@ -63,7 +63,7 @@ export const Poster = () => {
         <img
           ref={light}
           src="/objects/poster.avif"
-          alt="A poster of a block of flats at night, its lit windows each a different room with someone in silhouette: a saxophonist, a woman at a candle, two women at a yellow window, a child at a lilac curtain. The words human experience glow across it, and four italic passages are set between the windows."
+          alt="A poster of a block of flats at night, its lit windows each a different room with someone in silhouette, a saxophonist, a woman at a candle, two women at a yellow window, a child at a lilac curtain. The words human experience glow across it, and four italic passages are set between the windows."
           width={POSTER.width}
           height={POSTER.height}
           draggable={false}

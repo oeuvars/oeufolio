@@ -54,7 +54,7 @@ export const Dollhouse = ({ roles }: DollhouseProps) => {
       <img
         ref={picture}
         src="/objects/dollhouse.webp"
-        alt="A doll's house with its front off, lit up at night in the snow, with pines either side and mountains behind. It has three floors under a slate roof: a parcel room shelved with pink cake boxes, a banking hall with marble columns and a vault, and a dispatch room stacked with trunks. A lit sign over each floor names a company."
+        alt="A doll's house with its front off, lit up at night in the snow, with pines either side and mountains behind. It has three floors under a slate roof, a parcel room shelved with pink cake boxes, a banking hall with marble columns and a vault, and a dispatch room stacked with trunks. A lit sign over each floor names a company."
         width={WIDTH}
         height={HEIGHT}
         draggable={false}
